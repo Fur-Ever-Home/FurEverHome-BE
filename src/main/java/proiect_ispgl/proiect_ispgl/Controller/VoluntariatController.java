@@ -26,7 +26,7 @@ public class VoluntariatController {
 
         // 2. Trimite email de notificare către tine (echipa / fundația)
         SimpleMailMessage mesajAdmin = new SimpleMailMessage();
-        mesajAdmin.setTo("diensoarec@gmail.com");
+        mesajAdmin.setTo("fureverhome.contact@gmail.com");
         mesajAdmin.setSubject("Cerere nouă de voluntariat: " + cerere.getNumeComplet());
         mesajAdmin.setText(
                 "Ai primit o nouă înscriere în echipă!\n\n" +
