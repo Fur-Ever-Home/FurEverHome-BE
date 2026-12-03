@@ -25,7 +25,7 @@ public class ContactController {
 
         // 2. Trimite email de notificare doar către voi
         SimpleMailMessage mail = new SimpleMailMessage();
-        mail.setTo("diensoarec@gmail.com");
+        mail.setTo("fureverhome.contact@gmail.com");
         mail.setSubject("Mesaj nou pe site [" + contact.getSubiect() + "] - de la " + contact.getNume());
         mail.setText(
                 "Ai primit un mesaj nou prin formularul de contact!\n\n" +
