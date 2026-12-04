@@ -45,8 +45,9 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         }
 
         boolean sessionRoute = read && "/api/auth/session".equals(path);
+        boolean logoutRoute = post && "/api/auth/logout".equals(path);
         boolean favoriteWrite = (post || "DELETE".equals(method)) && FAVORITE.matcher(path).matches();
-        if (!sessionRoute && !favoriteWrite) {
+        if (!sessionRoute && !logoutRoute && !favoriteWrite) {
             reject(response, HttpServletResponse.SC_NOT_FOUND, "NOT_FOUND");
             return;
         }
@@ -60,7 +61,7 @@ public class ApiAccessFilter extends OncePerRequestFilter {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
             return;
         }
-        if (favoriteWrite && !session.matchesCsrfToken(request.getHeader(AccountSessionService.CSRF_HEADER))) {
+        if ((favoriteWrite || logoutRoute) && !session.matchesCsrfToken(request.getHeader(AccountSessionService.CSRF_HEADER))) {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "INVALID_CSRF_TOKEN");
             return;
         }

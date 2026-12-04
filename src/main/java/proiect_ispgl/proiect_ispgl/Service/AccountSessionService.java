@@ -35,6 +35,13 @@ public class AccountSessionService {
         String csrfToken = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
         request.getSession(true).setAttribute(SESSION_ATTRIBUTE, new AccountSession(account, csrfToken));
     }
+    public void end(HttpServletRequest request) {
+        HttpSession httpSession = request.getSession(false);
+        if (httpSession != null) {
+            invalidate(httpSession);
+        }
+    }
+
 
     public AccountSession verify(HttpServletRequest request) {
         HttpSession httpSession = request.getSession(false);

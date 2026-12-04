@@ -47,6 +47,11 @@ public class AccountLoginController {
         sessions.start(request, result.account());
         return reply(HttpStatus.OK, SessionUser.from(result.account()));
     }
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(HttpServletRequest request) {
+        sessions.end(request);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
 
     @GetMapping("/session")
     public ResponseEntity<SessionUser> session(
