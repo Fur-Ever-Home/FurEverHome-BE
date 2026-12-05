@@ -22,13 +22,17 @@ public class AccountRegistrationService {
     private final UserRegistrationRepository users;
     private final PasswordEncoder passwordEncoder;
     private final ShelterApprovalService shelterApproval;
+    private final EmailService emailService;
     private final TransactionTemplate shelterTransactions;
 
     public AccountRegistrationService(UserRegistrationRepository users, PasswordEncoder passwordEncoder,
-                                      PlatformTransactionManager transactionManager, ShelterApprovalService shelterApproval) {
+                                      PlatformTransactionManager transactionManager,
+                                      ShelterApprovalService shelterApproval,
+                                      EmailService emailService) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.shelterApproval = shelterApproval;
+        this.emailService = emailService;
         this.shelterTransactions = new TransactionTemplate(transactionManager);
         this.shelterTransactions.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -63,7 +67,47 @@ public class AccountRegistrationService {
         String passwordHash = passwordEncoder.encode(request.password());
         boolean inserted = users.insertAdopter(contact.email(), passwordHash, lastName, firstName,
                 contact.countryCode(), contact.phone());
-        return inserted ? Result.CREATED : existingContactConflict(contact);
+        if (!inserted) {
+            return existingContactConflict(contact);
+        }
+
+        trimiteEmailBunVenitAdoptator(contact.email(), firstName);
+        return Result.CREATED;
+    }
+
+    private void trimiteEmailBunVenitAdoptator(String email, String firstName) {
+        String loginUrl = "https://fur-ever-home-fe.vercel.app/login";
+        String htmlBunVenit = """
+                <div style="font-family: Arial, sans-serif; color: #2c2c2c; line-height: 1.6; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
+                    <p>Bună, <strong>%s</strong>,</p>
+                    <p>Bine ai venit în comunitatea <strong>FurEverHome</strong>! Ne bucurăm să te avem alături.</p>
+                    <p>Contul tău de <strong>Adoptator</strong> a fost creat cu succes. Te poți autentifica oricând pe platformă folosind adresa ta de e-mail pentru a folosi toate funcționalitățile puse la dispoziție de platforma noastră:</p>
+                    <ul>
+                        <li>Explorează și salvează la favorite animalele disponibile din adăposturile din Iași.</li>
+                        <li>Programează vizite direct din pagina fiecărui animal.</li>
+                        <li>Completează cererea de adopție și urmărește statusul ei.</li>
+                        <li>Consultă Ghidul Adoptatorului pentru a te pregăti responsabil.</li>
+                    </ul>
+                    <p>Fiecare suflet merită o șansă și o familie. Fii tu acea persoană care îi oferă un cămin, iubire și protecție!</p>
+                    <div style="text-align: center; margin: 28px 0;">
+                        <a href="%s" style="background-color: #b57c46; color: #ffffff; padding: 12px 26px; text-decoration: none; border-radius: 25px; font-weight: bold; display: inline-block;">
+                            Autentifică-te în cont
+                        </a>
+                    </div>
+                    <p>Cu multă recunoștință,<br><strong>Echipa FurEverHome</strong></p>
+                </div>
+                """.formatted(escapeHtml(firstName), loginUrl);
+
+        try {
+            emailService.trimiteEmailHtml(
+                    email,
+                    firstName,
+                    "Bine ai venit la FurEverHome! Contul tău a fost activat cu succes !🐾",
+                    htmlBunVenit
+            );
+        } catch (Exception e) {
+            System.err.println("Eroare la trimiterea emailului de bun venit (adoptator): " + e.getMessage());
+        }
     }
 
     private Result registerShelter(AccountRegistrationRequest request, Contact contact) {
@@ -98,6 +142,11 @@ public class AccountRegistrationService {
         if (users.emailExists(contact.email())) return Result.EMAIL_ALREADY_USED;
         if (users.phoneExists(contact.countryCode(), contact.phone())) return Result.PHONE_ALREADY_USED;
         throw new IllegalStateException("Could not insert a user account.");
+    }
+
+    private static String escapeHtml(String value) {
+        if (value == null) return "";
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private static String normalizeCui(String value) {
