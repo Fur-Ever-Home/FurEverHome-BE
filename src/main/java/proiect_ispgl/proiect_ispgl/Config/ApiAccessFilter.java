@@ -54,6 +54,10 @@ public class ApiAccessFilter extends OncePerRequestFilter {
 
         var session = sessions.verify(request);
         if (session == null) {
+            if (sessionRoute) {
+                replyUnauthenticatedSession(response);
+                return;
+            }
             reject(response, HttpServletResponse.SC_UNAUTHORIZED, "NO_SESSION");
             return;
         }
@@ -75,5 +79,13 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.getWriter().write("{\"code\":\"" + code + "\"}");
+    }
+
+    private static void replyUnauthenticatedSession(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpServletResponse.SC_OK);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        response.getWriter().write("{\"authenticated\":false,\"user\":null}");
     }
 }
