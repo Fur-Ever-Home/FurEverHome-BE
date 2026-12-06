@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
+import proiect_ispgl.proiect_ispgl.Controller.AdopterProfileController;
 import proiect_ispgl.proiect_ispgl.Controller.PasswordResetController;
 import proiect_ispgl.proiect_ispgl.Service.AccountSessionService;
 import proiect_ispgl.proiect_ispgl.Service.ShelterApprovalService;
@@ -47,7 +48,8 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         boolean sessionRoute = read && "/api/auth/session".equals(path);
         boolean logoutRoute = post && "/api/auth/logout".equals(path);
         boolean favoriteWrite = (post || "DELETE".equals(method)) && FAVORITE.matcher(path).matches();
-        if (!sessionRoute && !logoutRoute && !favoriteWrite) {
+        boolean profileRoute = (read || post) && AdopterProfileController.PATH.equals(path);
+        if (!sessionRoute && !logoutRoute && !favoriteWrite && !profileRoute) {
             reject(response, HttpServletResponse.SC_NOT_FOUND, "NOT_FOUND");
             return;
         }
@@ -61,11 +63,12 @@ public class ApiAccessFilter extends OncePerRequestFilter {
             reject(response, HttpServletResponse.SC_UNAUTHORIZED, "NO_SESSION");
             return;
         }
-        if (favoriteWrite && !"adopter".equals(session.account().role())) {
+        if ((favoriteWrite || profileRoute) && !"adopter".equals(session.account().role())) {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
             return;
         }
-        if ((favoriteWrite || logoutRoute) && !session.matchesCsrfToken(request.getHeader(AccountSessionService.CSRF_HEADER))) {
+        if ((favoriteWrite || logoutRoute || (profileRoute && post))
+                && !session.matchesCsrfToken(request.getHeader(AccountSessionService.CSRF_HEADER))) {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "INVALID_CSRF_TOKEN");
             return;
         }
