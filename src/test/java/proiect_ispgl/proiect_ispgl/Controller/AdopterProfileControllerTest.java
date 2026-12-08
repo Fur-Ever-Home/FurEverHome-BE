@@ -91,13 +91,22 @@ class AdopterProfileControllerTest {
 
         mvc.perform(post(PATH).header(AccountSessionService.CSRF_HEADER, CSRF)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firstName\":\"Ana\",\"id\":58,\"email\":\"other@example.test\"}"))
+                        .content("""
+                                {"firstName":"Ana","id":58,"email":"other@example.test",
+                                 "tenure":"rent","speciesInterest":["dog","cat"],
+                                 "currentPets":[{"species":"Pisică","sterilized":"yes"}],
+                                 "autofill":"no"}
+                                """))
                 .andExpect(status().isNoContent());
 
         var stored = ArgumentCaptor.forClass(String.class);
         verify(profiles).save(eq(ACCOUNT_ID), stored.capture());
         var data = json.readTree(stored.getValue());
         assertEquals("Ana", data.path("firstName").asText());
+        assertEquals("rent", data.path("tenure").asText());
+        assertEquals("cat", data.path("speciesInterest").get(1).asText());
+        assertEquals("Pisică", data.path("currentPets").get(0).path("species").asText());
+        assertEquals("no", data.path("autofill").asText());
         assertFalse(data.has("id"));
         assertFalse(data.has("email"));
     }
