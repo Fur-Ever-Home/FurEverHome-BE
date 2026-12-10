@@ -1,15 +1,11 @@
 package proiect_ispgl.proiect_ispgl.Service;
 
-import jakarta.mail.internet.AddressException;
-import jakarta.mail.internet.InternetAddress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.core.task.TaskRejectedException;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import proiect_ispgl.proiect_ispgl.Repository.PasswordResetRepository;
@@ -37,33 +33,32 @@ public class PasswordResetService {
 
     private final PasswordResetRepository accounts;
     private final PasswordEncoder passwords;
-    private final JavaMailSender mail;
+    private final EmailService emailService;
     private final TaskExecutor executor;
     private final Clock clock;
-    private final String sender;
     private final String frontendUrl;
     private final String signingKey;
     private final long ttlSeconds;
     private final boolean canSendMail;
     private final SecureRandom random = new SecureRandom();
 
-    public PasswordResetService(PasswordResetRepository accounts, PasswordEncoder passwords, JavaMailSender mail,
-                                @Qualifier("passwordResetExecutor") TaskExecutor executor, Clock clock,
-                                @Value("${app.password-reset.from}") String sender,
-                                @Value("${app.password-reset.frontend-url}") String frontendUrl,
+    public PasswordResetService(PasswordResetRepository accounts,
+                                PasswordEncoder passwords,
+                                EmailService emailService,
+                                @Qualifier("passwordResetExecutor") TaskExecutor executor,
+                                Clock clock,
+                                @Value("${app.password-reset.frontend-url:https://fur-ever-home-fe.vercel.app}") String frontendUrl,
                                 @Value("${app.password-reset.signing-key}") String signingKey,
-                                @Value("${app.password-reset.ttl-seconds}") long ttlSeconds) {
+                                @Value("${app.password-reset.ttl-seconds:1200}") long ttlSeconds) {
         this.accounts = accounts;
         this.passwords = passwords;
-        this.mail = mail;
+        this.emailService = emailService;
         this.executor = executor;
         this.clock = clock;
-        this.sender = sender.strip();
         this.frontendUrl = frontendUrl.strip().replaceAll("/+$", "");
         this.signingKey = signingKey;
         this.ttlSeconds = ttlSeconds;
-        this.canSendMail = validMailAddress(this.sender) && validFrontendUrl(this.frontendUrl)
-                && ttlSeconds > 0 && ttlSeconds <= 3600;
+        this.canSendMail = validFrontendUrl(this.frontendUrl) && ttlSeconds > 0 && ttlSeconds <= 3600;
     }
 
     public Result request(String address) {
@@ -72,7 +67,6 @@ public class PasswordResetService {
         if (!hasSigningKey() || !canSendMail) return Result.RESET_UNAVAILABLE;
 
         try {
-            // Account lookup and mail run after the same generic response path for every valid address.
             executor.execute(() -> sendIfEligible(email));
         } catch (TaskRejectedException exception) {
             return Result.RESET_UNAVAILABLE;
@@ -105,7 +99,6 @@ public class PasswordResetService {
         }
 
         String newHash = passwords.encode(newPassword);
-        // The conditional update consumes all links tied to the old hash, even during concurrent requests.
         return !expired(expiresAt) && accounts.replacePassword(account, newHash)
                 ? Result.CHANGED : Result.INVALID_RESET_TOKEN;
     }
@@ -114,8 +107,8 @@ public class PasswordResetService {
         try {
             accounts.findByEmail(email).ifPresent(this::sendMail);
         } catch (RuntimeException exception) {
-            LOG.warn("A password reset email could not be prepared or sent ({}).",
-                    exception.getClass().getSimpleName());
+            LOG.warn("A password reset email could not be prepared or sent ({}): {}",
+                    exception.getClass().getSimpleName(), exception.getMessage());
         }
     }
 
@@ -125,20 +118,30 @@ public class PasswordResetService {
         long expiresAt = clock.instant().plusSeconds(ttlSeconds).getEpochSecond();
         String payload = account.id() + "." + expiresAt + "." + BASE64.encodeToString(nonce);
         String link = frontendUrl + "/login#reset=" + payload + "." + sign(payload, account);
+        long minutes = Math.max(1, ttlSeconds / 60);
 
-        var message = new SimpleMailMessage();
-        message.setFrom(sender);
-        message.setTo(account.email().strip());
-        message.setSubject("FurEverHome - Resetarea parolei");
-        message.setText("""
-                Ai primit acest e-mail pentru o cerere de resetare a parolei FurEverHome.
+        String html = """
+                <div style="font-family: Arial, sans-serif; color: #3F2C20; line-height: 1.6; max-width: 580px; margin: 0 auto; padding: 24px; background-color: #FFFDF8; border: 1px solid #DFCEB8; border-radius: 16px;">
+                    <h2 style="margin-top: 0; color: #3F2C20;">Resetarea parolei FurEverHome 🐾</h2>
+                    <p>Ai solicitat resetarea parolei pentru contul tău asociat adresei <strong>%s</strong>.</p>
+                    <p>Apasă butonul de mai jos pentru a seta o parolă nouă (linkul este valabil <strong>%d minute</strong> și poate fi folosit o singură dată):</p>
+                    <div style="text-align: center; margin: 28px 0;">
+                        <a href="%s" style="background-color: #3F2C20; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 999px; font-weight: bold; font-size: 15px; display: inline-block;">
+                            Resetează parola
+                        </a>
+                    </div>
+                    <p style="font-size: 12px; color: #7a6b5f; margin-bottom: 0;">
+                        Dacă nu ai cerut resetarea parolei, ignoră acest mesaj. Contul tău rămâne în siguranță.
+                    </p>
+                </div>
+                """.formatted(escapeHtml(account.email().strip()), minutes, link);
 
-                Deschide linkul pentru a alege o parolă nouă:
-                %s
-
-                Linkul expiră și poate fi folosit o singură dată. Dacă nu ai cerut resetarea, poți ignora acest mesaj.
-                """.formatted(link));
-        mail.send(message);
+        emailService.trimiteEmailHtml(
+                account.email().strip(),
+                account.email().strip(),
+                "FurEverHome - Resetarea parolei 🐾",
+                html
+        );
     }
 
     private boolean expired(long expiresAt) {
@@ -160,14 +163,9 @@ public class PasswordResetService {
         }
     }
 
-    private static boolean validMailAddress(String value) {
-        try {
-            var address = new InternetAddress(value, true);
-            address.validate();
-            return value.equals(address.getAddress()) && !address.isGroup();
-        } catch (AddressException exception) {
-            return false;
-        }
+    private static String escapeHtml(String value) {
+        if (value == null) return "";
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private static boolean validFrontendUrl(String value) {
