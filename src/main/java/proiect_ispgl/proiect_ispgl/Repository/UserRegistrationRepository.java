@@ -86,4 +86,15 @@ public class UserRegistrationRepository {
                     AND parola_hash = :passwordHash
                 """, Map.of("id", id, "passwordHash", passwordHash)) == 1;
     }
+
+    public Optional<ShelterContact> findShelterContactById(long id) {
+        return jdbcTemplate.query("""
+                SELECT email, nume_centru FROM utilizatori
+                WHERE id_utilizator = :id AND tip_utilizator = 'Centru'
+                """, Map.of("id", id),
+                        (row, index) -> new ShelterContact(row.getString("email"), row.getString("nume_centru")))
+                .stream().findFirst();
+    }
+
+    public record ShelterContact(String email, String shelterName) {}
 }

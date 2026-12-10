@@ -1,13 +1,8 @@
 package proiect_ispgl.proiect_ispgl.Service;
 
-import jakarta.mail.internet.AddressException;
-import jakarta.mail.internet.InternetAddress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import proiect_ispgl.proiect_ispgl.Repository.UserRegistrationRepository;
 
@@ -30,55 +25,76 @@ public class ShelterApprovalService {
     private static final String HMAC = "HmacSHA256";
 
     private final UserRegistrationRepository users;
-    private final JavaMailSender mailSender;
+    private final EmailService emailService;
     private final String recipient;
-    private final String sender;
     private final String baseUrl;
     private final String signingKey;
+    private final String frontendUrl;
 
-    public ShelterApprovalService(UserRegistrationRepository users, JavaMailSender mailSender,
-                                  @Value("${app.shelter-approval.recipient:}") String recipient,
-                                  @Value("${app.shelter-approval.from:${spring.mail.username:}}") String sender,
-                                  @Value("${app.shelter-approval.base-url:}") String baseUrl,
-                                  @Value("${app.shelter-approval.signing-key:}") String signingKey) {
+    public ShelterApprovalService(UserRegistrationRepository users,
+                                  EmailService emailService,
+                                  @Value("${app.shelter-approval.recipient:fureverhome.contact@gmail.com}") String recipient,
+                                  @Value("${app.shelter-approval.base-url:https://fureverhome-backend-9m61.onrender.com}") String baseUrl,
+                                  @Value("${app.shelter-approval.signing-key:}") String signingKey,
+                                  @Value("${app.password-reset.frontend-url:https://fur-ever-home-fe.vercel.app}") String frontendUrl) {
         this.users = users;
-        this.mailSender = mailSender;
+        this.emailService = emailService;
         this.recipient = recipient.strip();
-        this.sender = sender.strip();
         this.baseUrl = baseUrl.strip();
         this.signingKey = signingKey;
+        this.frontendUrl = frontendUrl.strip();
     }
 
     public void notifyTeam(long id, String passwordHash, String shelterName, String cui, String email) {
         String link;
         try {
-            validateMailbox(recipient);
-            validateMailbox(sender);
-            if (signingKey.isBlank() || signingKey.length() < 32) throw new IllegalArgumentException();
+            if (recipient.isBlank() || signingKey.isBlank() || signingKey.length() < 32) {
+                throw new IllegalArgumentException();
+            }
             link = approvalLink(id, passwordHash);
-        } catch (IllegalArgumentException | AddressException exception) {
-            LOG.warn("Shelter approval mail configuration is missing or invalid (recipient, sender, base URL or signing key).");
+        } catch (IllegalArgumentException exception) {
+            LOG.warn("Shelter approval mail configuration is missing or invalid.");
             throw new NotificationUnavailable();
         }
 
-        var message = new SimpleMailMessage();
-        message.setTo(recipient);
-        message.setFrom(sender);
-        message.setSubject("FurEverHome - Centru nou în așteptarea aprobării");
-        message.setText("""
-                Un centru a solicitat un cont FurEverHome.
+        String htmlContent = """
+                <div style="font-family: Arial, sans-serif; color: #3F2C20; line-height: 1.6; max-width: 580px; margin: 0 auto; padding: 24px; background-color: #FFFDF8; border: 1px solid #DFCEB8; border-radius: 16px;">
+                    <h2 style="margin-top: 0; color: #3F2C20;">Solicitare nouă de colaborare (Centru) 🐾</h2>
+                    <p>Un centru nou și-a creat cont pe <strong>FurEverHome</strong> și așteaptă verificarea și aprobarea echipei:</p>
+                    <div style="background-color: #F6EFE6; padding: 14px 18px; border-radius: 12px; margin: 18px 0;">
+                        <p style="margin: 4px 0;"><strong>Nume centru:</strong> %s</p>
+                        <p style="margin: 4px 0;"><strong>CUI / CIF:</strong> %s</p>
+                        <p style="margin: 4px 0;"><strong>E-mail:</strong> %s</p>
+                    </div>
+                    <p>Până la aprobare, centrul <strong>nu se poate autentifica</strong> pe platformă. Dacă datele sunt valide, apasă butonul de mai jos pentru a activa contul:</p>
+                    <div style="text-align: center; margin: 28px 0;">
+                        <a href="%s" style="background-color: #3F2C20; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 999px; font-weight: bold; font-size: 15px; display: inline-block;">
+                            Aprobă centrul
+                        </a>
+                    </div>
+                    <p style="font-size: 12px; color: #7a6b5f; margin-bottom: 0;">
+                        Dacă butonul nu funcționează, copiază acest link în browser:<br>
+                        <a href="%s" style="color: #b57c46; word-break: break-all;">%s</a>
+                    </p>
+                </div>
+                """.formatted(
+                escapeHtml(shelterName),
+                escapeHtml(cui),
+                escapeHtml(email),
+                link,
+                link,
+                link
+        );
 
-                Centru: %s
-                CUI/CIF: %s
-                E-mail: %s
-
-                Verifică datele și deschide linkul pentru a confirma aprobarea:
-                %s
-                """.formatted(shelterName, cui, email, link));
         try {
-            mailSender.send(message);
-        } catch (MailException exception) {
-            LOG.warn("Shelter approval email could not be sent ({}).", exception.getClass().getSimpleName());
+            emailService.trimiteEmailHtml(
+                    recipient,
+                    "Echipa FurEverHome",
+                    "Cerere aprobare centru: " + shelterName + " 🐾",
+                    htmlContent
+            );
+        } catch (Exception exception) {
+            LOG.warn("Shelter approval email could not be sent: {}", exception.getMessage());
             throw new NotificationUnavailable();
         }
     }
@@ -89,8 +105,44 @@ public class ShelterApprovalService {
 
     public boolean approve(String token) {
         return matchingAccount(token)
-                .map(account -> users.activatePendingShelter(account.id(), account.passwordHash()))
+                .map(account -> {
+                    boolean activated = users.activatePendingShelter(account.id(), account.passwordHash());
+                    if (activated) {
+                        sendApprovedConfirmationToShelter(account.id());
+                    }
+                    return activated;
+                })
                 .orElse(false);
+    }
+
+    private void sendApprovedConfirmationToShelter(long id) {
+        users.findShelterContactById(id).ifPresent(shelter -> {
+            String loginUrl = frontendUrl.replaceAll("/+$", "") + "/login";
+            String html = """
+                    <div style="font-family: Arial, sans-serif; color: #3F2C20; line-height: 1.6; max-width: 580px; margin: 0 auto; padding: 24px; background-color: #FFFDF8; border: 1px solid #DFCEB8; border-radius: 16px;">
+                        <h2 style="margin-top: 0; color: #3F2C20;">Contul centrului a fost aprobat! 🎉</h2>
+                        <p>Bună, <strong>%s</strong>,</p>
+                        <p>Solicitarea voastră de colaborare cu <strong>FurEverHome</strong> a fost verificată și aprobată.</p>
+                        <p>Acum vă puteți autentifica în cont pentru a adăuga animale și a gestiona cererile de adopție:</p>
+                        <div style="text-align: center; margin: 28px 0;">
+                            <a href="%s" style="background-color: #b57c46; color: #ffffff; padding: 13px 28px; text-decoration: none; border-radius: 999px; font-weight: bold; display: inline-block;">
+                                Autentifică-te în cont
+                            </a>
+                        </div>
+                        <p>Cu drag,<br><strong>Echipa FurEverHome</strong></p>
+                    </div>
+                    """.formatted(escapeHtml(shelter.shelterName()), loginUrl);
+            try {
+                emailService.trimiteEmailHtml(
+                        shelter.email(),
+                        shelter.shelterName(),
+                        "Contul tău FurEverHome a fost aprobat! 🐾",
+                        html
+                );
+            } catch (Exception e) {
+                LOG.warn("Nu s-a putut trimite emailul de confirmare către centru: {}", e.getMessage());
+            }
+        });
     }
 
     private Optional<PendingAccount> matchingAccount(String token) {
@@ -134,10 +186,9 @@ public class ShelterApprovalService {
         }
     }
 
-    private static void validateMailbox(String mailbox) throws AddressException {
-        var address = new InternetAddress(mailbox, true);
-        address.validate();
-        if (!mailbox.equals(address.getAddress()) || address.isGroup()) throw new AddressException();
+    private static String escapeHtml(String value) {
+        if (value == null) return "";
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private record PendingAccount(long id, String passwordHash) {}
