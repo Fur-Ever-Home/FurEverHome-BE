@@ -17,15 +17,29 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 public class ApiAccessFilter extends OncePerRequestFilter {
-    private static final Set<String> PUBLIC_GET = Set.of("/api/animals", "/api/animals/count", "/api/shelters",
-            ShelterApprovalService.PATH);
-    private static final Set<String> PUBLIC_POST = Set.of("/api/auth/register", "/api/auth/login",
-            PasswordResetController.PATH + "/request", PasswordResetController.PATH + "/confirm",
-            ShelterApprovalService.PATH, "/api/contact", "/api/donatii", "/api/voluntariat");
+    private static final Set<String> PUBLIC_GET = Set.of(
+            "/api/animals",
+            "/api/animals/count",
+            "/api/shelters",
+            ShelterApprovalService.PATH
+    );
+    private static final Set<String> PUBLIC_POST = Set.of(
+            "/api/auth/register",
+            "/api/auth/login",
+            PasswordResetController.PATH + "/request",
+            PasswordResetController.PATH + "/confirm",
+            ShelterApprovalService.PATH,
+            "/api/contact",
+            "/api/donatii",
+            "/api/voluntariat"
+    );
+
     private static final Pattern ANIMAL_DETAIL = Pattern.compile("/api/animals/[+-]?[0-9]+");
+    private static final Pattern ANIMAL_STATUS = Pattern.compile("/api/animals/[0-9]+/status");
     private static final Pattern FAVORITE = Pattern.compile("/api/favorites/[0-9]+");
     private static final Pattern ADOPTION_REQUESTS = Pattern.compile("/api/adoption-requests");
     private static final Pattern ADOPTION_REQUEST_ITEM = Pattern.compile("/api/adoption-requests/[^/]+");
+    private static final Pattern NOTIFICATION_READ = Pattern.compile("/api/notifications/[0-9]+/read");
 
     private final AccountSessionService sessions;
 
@@ -33,27 +47,54 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         this.sessions = sessions;
     }
 
-   /* @Override
+    @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         String method = request.getMethod();
         boolean read = "GET".equals(method) || "HEAD".equals(method);
         boolean post = "POST".equals(method);
+        boolean delete = "DELETE".equals(method);
+        boolean patch = "PATCH".equals(method);
+
+        // 1. Rute publice (nu necesita autentificare)
+        boolean patchStatus = patch && ANIMAL_STATUS.matcher(path).matches();
         if ((read && (PUBLIC_GET.contains(path) || ANIMAL_DETAIL.matcher(path).matches()))
-                || (post && PUBLIC_POST.contains(path))) {
+                || (post && PUBLIC_POST.contains(path))
+                || patchStatus) {
             chain.doFilter(request, response);
             return;
         }
 
+        // 2. Identificarea rutelor protejate
         boolean sessionRoute = read && "/api/auth/session".equals(path);
         boolean logoutRoute = post && "/api/auth/logout".equals(path);
-        boolean favoriteWrite = (post || "DELETE".equals(method)) && FAVORITE.matcher(path).matches();
-        if (!sessionRoute && !logoutRoute && !favoriteWrite) {
+
+        boolean favoritesRead = read && "/api/favorites".equals(path);
+        boolean favoriteWrite = (post || delete) && FAVORITE.matcher(path).matches();
+
+        boolean profileRead = read && "/api/adopter/profile".equals(path);
+        boolean profileWrite = post && "/api/adopter/profile".equals(path);
+
+        boolean adoptionRead = read && ADOPTION_REQUESTS.matcher(path).matches();
+        boolean adoptionWrite = (post || delete)
+                && (ADOPTION_REQUESTS.matcher(path).matches() || ADOPTION_REQUEST_ITEM.matcher(path).matches());
+
+        boolean notificationsRead = read && ("/api/notifications".equals(path) || "/api/notifications/unread-count".equals(path));
+        boolean notificationReadPatch = patch && NOTIFICATION_READ.matcher(path).matches();
+
+        boolean knownRoute = sessionRoute || logoutRoute
+                || favoritesRead || favoriteWrite
+                || profileRead || profileWrite
+                || adoptionRead || adoptionWrite
+                || notificationsRead || notificationReadPatch;
+
+        if (!knownRoute) {
             reject(response, HttpServletResponse.SC_NOT_FOUND, "NOT_FOUND");
             return;
         }
 
+        // 3. Verificarea sesiunii
         var session = sessions.verify(request);
         if (session == null) {
             if (sessionRoute) {
@@ -63,79 +104,24 @@ public class ApiAccessFilter extends OncePerRequestFilter {
             reject(response, HttpServletResponse.SC_UNAUTHORIZED, "NO_SESSION");
             return;
         }
-        if (favoriteWrite && !"adopter".equals(session.account().role())) {
+
+        // 4. Verificarea rolului (doar pentru rutele specifice adopter-ului)
+        boolean requiresAdopterRole = favoriteWrite || profileRead || profileWrite || adoptionRead || adoptionWrite;
+        if (requiresAdopterRole && !"adopter".equals(session.account().role())) {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
             return;
         }
-        if ((favoriteWrite || logoutRoute) && !session.matchesCsrfToken(request.getHeader(AccountSessionService.CSRF_HEADER))) {
+
+        // 5. Verificarea token-ului CSRF (pentru opera?iile care modifica starea)
+        boolean requiresCsrf = logoutRoute || favoriteWrite || profileWrite || adoptionWrite || notificationReadPatch;
+        if (requiresCsrf && !session.matchesCsrfToken(request.getHeader(AccountSessionService.CSRF_HEADER))) {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "INVALID_CSRF_TOKEN");
             return;
         }
+
         request.setAttribute(AccountSessionService.VERIFIED_SESSION_ATTRIBUTE, session);
         chain.doFilter(request, response);
-    }*/
-   @Override
-   protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-           throws ServletException, IOException {
-       String path = request.getRequestURI().substring(request.getContextPath().length());
-       String method = request.getMethod();
-       boolean read = "GET".equals(method) || "HEAD".equals(method);
-       boolean post = "POST".equals(method);
-       if ((read && (PUBLIC_GET.contains(path) || ANIMAL_DETAIL.matcher(path).matches()))
-               || (post && PUBLIC_POST.contains(path))) {
-           chain.doFilter(request, response);
-           return;
-       }
-
-       boolean sessionRoute = read && "/api/auth/session".equals(path);
-       boolean logoutRoute = post && "/api/auth/logout".equals(path);
-       boolean favoriteWrite = (post || "DELETE".equals(method)) && FAVORITE.matcher(path).matches();
-       boolean profileRoute = (read || post) && "/api/adopter/profile".equals(path);
-       boolean adoptionRead = read && ADOPTION_REQUESTS.matcher(path).matches();
-       boolean adoptionWrite = (post || "DELETE".equals(method))
-               && (ADOPTION_REQUESTS.matcher(path).matches() || ADOPTION_REQUEST_ITEM.matcher(path).matches());
-       boolean adoptionRoute = adoptionRead || adoptionWrite;
-
-       if (!sessionRoute && !logoutRoute && !favoriteWrite && !profileRoute && !adoptionRoute) {
-           reject(response, HttpServletResponse.SC_NOT_FOUND, "NOT_FOUND");
-           return;
-       }
-
-       /*if (!sessionRoute && !logoutRoute && !favoriteWrite && !profileRoute) {
-           reject(response, HttpServletResponse.SC_NOT_FOUND, "NOT_FOUND");
-           return;
-       }*/
-
-       var session = sessions.verify(request);
-       if (session == null) {
-           if (sessionRoute) {
-               replyUnauthenticatedSession(response);
-               return;
-           }
-           reject(response, HttpServletResponse.SC_UNAUTHORIZED, "NO_SESSION");
-           return;
-       }
-       if ((favoriteWrite || profileRoute) && !"adopter".equals(session.account().role())) {
-           reject(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
-           return;
-       }
-       if ((favoriteWrite || logoutRoute || (profileRoute && post))
-               && !session.matchesCsrfToken(request.getHeader(AccountSessionService.CSRF_HEADER))) {
-           reject(response, HttpServletResponse.SC_FORBIDDEN, "INVALID_CSRF_TOKEN");
-           return;
-       }
-       if ((favoriteWrite || profileRoute || adoptionRoute) && !"adopter".equals(session.account().role())) {
-           reject(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
-           return;
-       }
-       if ((favoriteWrite || logoutRoute || (profileRoute && post) || adoptionWrite)
-               && !session.matchesCsrfToken(request.getHeader(AccountSessionService.CSRF_HEADER))) {
-           reject(response, HttpServletResponse.SC_FORBIDDEN, "INVALID_CSRF_TOKEN");
-           return;
-       }
-       request.setAttribute(AccountSessionService.VERIFIED_SESSION_ATTRIBUTE, session);
-       chain.doFilter(request, response);
-   }
+    }
 
     private static void reject(HttpServletResponse response, int status, String code) throws IOException {
         response.setStatus(status);
