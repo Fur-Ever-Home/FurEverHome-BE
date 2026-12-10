@@ -34,7 +34,7 @@ public class ShelterApprovalController {
 
         return page(HttpStatus.OK, "Aprobă contul centrului", """
                 <p>Confirmă activarea contului de centru asociat acestui link. După aprobare, centrul se va putea autentifica pe platformă.</p>
-                <form method="post" action="shelter-approval">
+                <form method="post" action="/api/auth/shelter-approval">
                   <input type="hidden" name="token" value="%s">
                   <button type="submit" class="btn">Aprobă centrul acum</button>
                 </form>
