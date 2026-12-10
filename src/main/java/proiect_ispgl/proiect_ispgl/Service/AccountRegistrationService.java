@@ -80,7 +80,7 @@ public class AccountRegistrationService {
         String htmlBunVenit = """
                 <div style="font-family: Arial, sans-serif; color: #2c2c2c; line-height: 1.6; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
                     <p>Bună, <strong>%s</strong>,</p>
-                    <p>Bine ai venit în comunitatea <strong>FurEverHome</strong>! Ne bucurăm să te avem alături.</p>
+                    <p>Bine aiiii venit în comunitatea <strong>FurEverHome</strong>! Ne bucurăm să te avem alături.</p>
                     <p>Contul tău de <strong>Adoptator</strong> a fost creat cu succes. Te poți autentifica oricând pe platformă folosind adresa ta de e-mail pentru a folosi toate funcționalitățile puse la dispoziție de platforma noastră:</p>
                     <ul>
                         <li>Explorează și salvează la favorite animalele disponibile din adăposturile din Iași.</li>
