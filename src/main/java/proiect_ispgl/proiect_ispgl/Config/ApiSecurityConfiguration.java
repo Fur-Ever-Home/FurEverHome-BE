@@ -24,7 +24,7 @@ public class ApiSecurityConfiguration {
         cors.setAllowedOrigins(Arrays.stream(origins.split(",", -1)).map(String::strip)
                 .map(ApiSecurityConfiguration::validatedOrigin).distinct().toList());
         cors.setAllowCredentials(true);
-        cors.setAllowedMethods(List.of("GET", "HEAD", "POST", "DELETE"));
+        cors.setAllowedMethods(List.of("GET", "HEAD", "POST", "DELETE", "PATCH"));
         cors.setAllowedHeaders(List.of(HttpHeaders.CONTENT_TYPE, AccountSessionService.CSRF_HEADER));
         cors.setExposedHeaders(List.of(AccountSessionService.CSRF_HEADER));
 
