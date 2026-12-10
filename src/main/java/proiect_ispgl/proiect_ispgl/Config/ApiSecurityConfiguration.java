@@ -1,6 +1,7 @@
 package proiect_ispgl.proiect_ispgl.Config;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -11,6 +12,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 import proiect_ispgl.proiect_ispgl.Service.AccountSessionService;
+import proiect_ispgl.proiect_ispgl.Service.ShelterApprovalService;
 
 import java.net.URI;
 import java.util.Arrays;
@@ -30,7 +32,16 @@ public class ApiSecurityConfiguration {
 
         var source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
-        var registration = new FilterRegistrationBean<>(new CorsFilter(source));
+
+        CorsFilter filter = new CorsFilter(source) {
+            @Override
+            protected boolean shouldNotFilter(HttpServletRequest request) {
+                String path = request.getRequestURI().substring(request.getContextPath().length());
+                return ShelterApprovalService.PATH.equals(path);
+            }
+        };
+
+        var registration = new FilterRegistrationBean<>(filter);
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
         registration.setDispatcherTypes(DispatcherType.REQUEST);
         return registration;
