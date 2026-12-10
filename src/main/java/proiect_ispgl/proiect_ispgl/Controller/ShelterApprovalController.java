@@ -56,30 +56,34 @@ public class ShelterApprovalController {
     }
 
     private ResponseEntity<String> page(HttpStatus status, String title, String content) {
+        String html = """
+                <!doctype html>
+                <html lang="ro">
+                <head>
+                  <meta charset="utf-8">
+                  <meta name="viewport" content="width=device-width, initial-scale=1">
+                  <title>{{TITLE}} · FurEverHome</title>
+                  <style>
+                    body { font-family: Arial, sans-serif; background: #EFECE4; color: #3F2C20; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; }
+                    main { background: #FFFDF8; border: 1px solid #DFCEB8; border-radius: 20px; padding: 32px; max-width: 440px; width: 100%; text-align: center; box-shadow: 0 8px 24px rgba(63,44,32,0.08); }
+                    h1 { font-family: Georgia, serif; font-size: 24px; margin: 0 0 12px; }
+                    p { font-size: 15px; line-height: 1.5; color: #5c4e43; margin: 0 0 24px; }
+                    .btn { display: inline-block; background: #3F2C20; color: #fff; border: none; border-radius: 999px; padding: 12px 28px; font-size: 15px; font-weight: bold; text-decoration: none; cursor: pointer; }
+                    .btn:hover { background: #2b1d14; }
+                  </style>
+                </head>
+                <body><main><h1>{{TITLE}}</h1>{{CONTENT}}</main></body>
+                </html>
+                """
+                .replace("{{TITLE}}", title)
+                .replace("{{CONTENT}}", content);
+
         return ResponseEntity.status(status)
                 .contentType(HTML)
                 .cacheControl(CacheControl.noStore())
                 .header("Referrer-Policy", "no-referrer")
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
-                .body("""
-                        <!doctype html>
-                        <html lang="ro">
-                        <head>
-                          <meta charset="utf-8">
-                          <meta name="viewport" content="width=device-width, initial-scale=1">
-                          <title>%s · FurEverHome</title>
-                          <style>
-                            body { font-family: Arial, sans-serif; background: #EFECE4; color: #3F2C20; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; }
-                            main { background: #FFFDF8; border: 1px solid #DFCEB8; border-radius: 20px; padding: 32px; max-width: 440px; width: 100%; text-align: center; box-shadow: 0 8px 24px rgba(63,44,32,0.08); }
-                            h1 { font-family: Georgia, serif; font-size: 24px; margin: 0 0 12px; }
-                            p { font-size: 15px; line-height: 1.5; color: #5c4e43; margin: 0 0 24px; }
-                            .btn { display: inline-block; background: #3F2C20; color: #fff; border: none; border-radius: 999px; padding: 12px 28px; font-size: 15px; font-weight: bold; text-decoration: none; cursor: pointer; }
-                            .btn:hover { background: #2b1d14; }
-                          </style>
-                        </head>
-                        <body><main><h1>%s</h1>%s</main></body>
-                        </html>
-                        """.formatted(title, title, content));
+                .body(html);
     }
 }
