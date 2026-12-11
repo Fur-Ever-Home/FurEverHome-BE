@@ -83,11 +83,15 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         boolean notificationsRead = read && ("/api/notifications".equals(path) || "/api/notifications/unread-count".equals(path));
         boolean notificationReadPatch = patch && NOTIFICATION_READ.matcher(path).matches();
 
+        boolean shelterMeRead = read && "/api/shelter/me".equals(path);
+        boolean shelterMeWrite = post && "/api/shelter/me".equals(path);
+
         boolean knownRoute = sessionRoute || logoutRoute
                 || favoritesRead || favoriteWrite
                 || profileRead || profileWrite
                 || adoptionRead || adoptionWrite
-                || notificationsRead || notificationReadPatch;
+                || notificationsRead || notificationReadPatch
+                || shelterMeRead || shelterMeWrite;
 
         if (!knownRoute) {
             reject(response, HttpServletResponse.SC_NOT_FOUND, "NOT_FOUND");
@@ -105,15 +109,22 @@ public class ApiAccessFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 4. Verificarea rolului (doar pentru rutele specifice adopter-ului)
+        // 4. Verificarea rolului
         boolean requiresAdopterRole = favoriteWrite || profileRead || profileWrite || adoptionRead || adoptionWrite;
         if (requiresAdopterRole && !"adopter".equals(session.account().role())) {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
             return;
         }
 
-        // 5. Verificarea token-ului CSRF (pentru opera?iile care modifica starea)
-        boolean requiresCsrf = logoutRoute || favoriteWrite || profileWrite || adoptionWrite || notificationReadPatch;
+        boolean requiresShelterRole = shelterMeRead || shelterMeWrite;
+        if (requiresShelterRole && !"shelter".equals(session.account().role())) {
+            reject(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
+            return;
+        }
+
+        // 5. Verificarea token-ului CSRF (pentru operatiile care modifica starea)
+        boolean requiresCsrf = logoutRoute || favoriteWrite || profileWrite
+                || adoptionWrite || notificationReadPatch || shelterMeWrite;
         if (requiresCsrf && !session.matchesCsrfToken(request.getHeader(AccountSessionService.CSRF_HEADER))) {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "INVALID_CSRF_TOKEN");
             return;
