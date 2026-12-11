@@ -74,4 +74,9 @@ public class CentruAnimale {
 
     @Column(name = "url_instagram", length = 255)
     private String urlInstagram;
+
+    public CentruAnimale(Integer idCentru, String numeCentru) {
+        this.idCentru = idCentru;
+        this.numeCentru = numeCentru;
+    }
 }
