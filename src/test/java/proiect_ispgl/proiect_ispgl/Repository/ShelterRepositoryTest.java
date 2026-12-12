@@ -21,11 +21,12 @@ class ShelterRepositoryTest {
                         id_centru INTEGER PRIMARY KEY, nume_centru VARCHAR, judet VARCHAR, oras VARCHAR,
                         adresa VARCHAR, nr_telefon VARCHAR, program_lucru VARCHAR, email VARCHAR,
                         nr_maxim_animale INTEGER, url_instagram VARCHAR, url_facebook VARCHAR,
-                        latitudine NUMERIC(10, 6), longitudine NUMERIC(10, 6)
+                        latitudine NUMERIC(10, 6), longitudine NUMERIC(10, 6), url_poza_profil VARCHAR
                     )
                     """);
             jdbc.execute("CREATE TABLE animale (id_centru INTEGER, specie VARCHAR, status VARCHAR)");
             jdbc.update("INSERT INTO centre_animale (id_centru, nume_centru) VALUES (1, 'Centru A'), (2, 'Centru B')");
+            jdbc.update("UPDATE centre_animale SET url_poza_profil = 'https://example.test/center.png' WHERE id_centru = 1");
             jdbc.update("""
                     INSERT INTO animale VALUES
                         (1, 'Pisică', 'Disponibil'), (1, ' PISICI ', 'Disponibil'),
@@ -45,8 +46,10 @@ class ShelterRepositoryTest {
                 assertThat(shelter.catsCount()).isEqualTo(4);
                 assertThat(shelter.dogsCount()).isEqualTo(5);
                 assertThat(shelter.otherCount()).isEqualTo(2);
+                assertThat(shelter.imageUrl()).isEqualTo("https://example.test/center.png");
             });
             assertThat(shelters.getLast().animalsCount()).isZero();
+            assertThat(shelters.getLast().imageUrl()).isNull();
         } finally {
             database.shutdown();
         }

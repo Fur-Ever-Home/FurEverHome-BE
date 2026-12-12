@@ -12,7 +12,6 @@ import proiect_ispgl.proiect_ispgl.dto.AdopterProfileDTO;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -75,6 +74,9 @@ public class ProfilAdoptator {
     @Column(name = "auto_completare")
     private String autoCompletare;
 
+    @Column(name = "sincronizare_automata", length = 10)
+    private String sincronizareAutomata;
+
     @Column(name = "are_alte_animale")
     private String areAlteAnimale;
 
@@ -125,6 +127,12 @@ public class ProfilAdoptator {
     @Column(name = "curte_imprejmuita")
     private String curteImprejmuita;
 
+    @Column(name = "inaltime_gard", length = 30)
+    private String inaltimeGard;
+
+    @Column(name = "are_lift", length = 10)
+    private String areLift;
+
     @Column(name = "balcon_securizat")
     private String balconSecurizat;
 
@@ -139,6 +147,9 @@ public class ProfilAdoptator {
 
     @Column(name = "nr_copii_locuinta")
     private String nrCopiiLocuinta;
+
+    @Column(name = "copii_in_vizita", length = 10)
+    private String copiiInVizita;
 
     @Column(name = "varste_copii", length = 200)
     private String varsteCopii;
@@ -172,5 +183,6 @@ public class ProfilAdoptator {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "acord_monitorizare", columnDefinition = "jsonb")
-    private Map<String, Object> acordMonitorizare;
+    // Older rows use PostgreSQL's empty JSON array default.
+    private Object acordMonitorizare;
 }

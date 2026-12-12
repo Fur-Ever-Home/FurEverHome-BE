@@ -35,11 +35,20 @@ public class ApiAccessFilter extends OncePerRequestFilter {
     );
 
     private static final Pattern ANIMAL_DETAIL = Pattern.compile("/api/animals/[+-]?[0-9]+");
+    private static final Pattern ANIMAL_AVAILABILITY = Pattern.compile("/api/animals/[0-9]+/availability");
     private static final Pattern ANIMAL_STATUS = Pattern.compile("/api/animals/[0-9]+/status");
+    private static final Pattern ANIMAL_PHOTO = Pattern.compile("/api/animals/photos/[0-9]+");
     private static final Pattern FAVORITE = Pattern.compile("/api/favorites/[0-9]+");
     private static final Pattern ADOPTION_REQUESTS = Pattern.compile("/api/adoption-requests");
     private static final Pattern ADOPTION_REQUEST_ITEM = Pattern.compile("/api/adoption-requests/[^/]+");
     private static final Pattern NOTIFICATION_READ = Pattern.compile("/api/notifications/[0-9]+/read");
+    private static final Pattern SHELTER_SETTINGS = Pattern.compile("/api/shelter/me/(identity|contact|bank|photo)");
+    private static final String SHELTER_CALENDAR = "/api/shelter/me/calendar";
+    private static final Pattern SHELTER_CALENDAR_DAY = Pattern.compile(SHELTER_CALENDAR + "/[0-9]{4}-[0-9]{2}-[0-9]{2}");
+    private static final String SHELTER_REQUESTS = "/api/shelter/me/adoption-requests";
+    private static final Pattern SHELTER_REQUEST_ITEM = Pattern.compile(SHELTER_REQUESTS + "/[0-9]+");
+    private static final String SHELTER_ANIMALS = "/api/shelter/me/animals";
+    private static final Pattern SHELTER_ANIMAL = Pattern.compile(SHELTER_ANIMALS + "/[0-9]+(?:/(?:status|photos))?");
 
     private final AccountSessionService sessions;
 
@@ -58,10 +67,9 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         boolean patch = "PATCH".equals(method);
 
         // 1. Rute publice (nu necesita autentificare)
-        boolean patchStatus = patch && ANIMAL_STATUS.matcher(path).matches();
-        if ((read && (PUBLIC_GET.contains(path) || ANIMAL_DETAIL.matcher(path).matches()))
-                || (post && PUBLIC_POST.contains(path))
-                || patchStatus) {
+        if ((read && (PUBLIC_GET.contains(path) || ANIMAL_DETAIL.matcher(path).matches()
+                || ANIMAL_AVAILABILITY.matcher(path).matches() || ANIMAL_PHOTO.matcher(path).matches()))
+                || (post && PUBLIC_POST.contains(path))) {
             chain.doFilter(request, response);
             return;
         }
@@ -83,8 +91,11 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         boolean notificationsRead = read && ("/api/notifications".equals(path) || "/api/notifications/unread-count".equals(path));
         boolean notificationReadPatch = patch && NOTIFICATION_READ.matcher(path).matches();
 
-        boolean shelterMeRead = read && "/api/shelter/me".equals(path);
-        boolean shelterMeWrite = post && "/api/shelter/me".equals(path);
+        boolean shelterMeRead = read && ("/api/shelter/me".equals(path) || SHELTER_CALENDAR.equals(path) || SHELTER_REQUESTS.equals(path));
+        boolean shelterMeWrite = (post && ("/api/shelter/me".equals(path) || SHELTER_ANIMALS.equals(path)))
+                || (patch && (SHELTER_SETTINGS.matcher(path).matches() || SHELTER_CALENDAR.equals(path)
+                    || SHELTER_CALENDAR_DAY.matcher(path).matches() || SHELTER_REQUEST_ITEM.matcher(path).matches()
+                    || SHELTER_ANIMAL.matcher(path).matches() || ANIMAL_STATUS.matcher(path).matches()));
 
         boolean knownRoute = sessionRoute || logoutRoute
                 || favoritesRead || favoriteWrite

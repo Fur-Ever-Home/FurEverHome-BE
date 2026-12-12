@@ -41,6 +41,8 @@ public class AdopterProfileDTO {
     private String experienceLevel = "";
     private String experienceDetails = "";
     private String otherPets = "";
+    private String firstOfSpecies = "";
+    private String petsSterilized = "";
     private String hoursAlone = "";
     private String daysAlone = "";
     private String placeWhenAlone = "";

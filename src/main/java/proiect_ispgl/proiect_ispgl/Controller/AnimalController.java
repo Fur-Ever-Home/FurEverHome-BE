@@ -1,31 +1,29 @@
 package proiect_ispgl.proiect_ispgl.Controller;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
-import proiect_ispgl.proiect_ispgl.Model.Animal;
-import proiect_ispgl.proiect_ispgl.Repository.AnimalRepository;
+import proiect_ispgl.proiect_ispgl.Service.AccountSessionService.AccountSession;
 import proiect_ispgl.proiect_ispgl.Service.AnimalService;
-import proiect_ispgl.proiect_ispgl.Service.FavoritNotificareService;
+import proiect_ispgl.proiect_ispgl.Service.ShelterAnimalService;
 import proiect_ispgl.proiect_ispgl.dto.AnimalCountDto;
 import proiect_ispgl.proiect_ispgl.dto.AnimalResponseDto;
 
 import java.util.List;
+import java.time.Duration;
+
+import static proiect_ispgl.proiect_ispgl.Service.AccountSessionService.VERIFIED_SESSION_ATTRIBUTE;
 
 @RestController
 @RequestMapping("/api/animals")
 public class AnimalController {
     private final AnimalService animalService;
-    private final AnimalRepository animalRepository;
-    private final FavoritNotificareService favoritNotificareService;
+    private final ShelterAnimalService shelterAnimals;
 
-    public AnimalController(AnimalService animalService,
-                            AnimalRepository animalRepository,
-                            FavoritNotificareService favoritNotificareService) {
+    public AnimalController(AnimalService animalService, ShelterAnimalService shelterAnimals) {
         this.animalService = animalService;
-        this.animalRepository = animalRepository;
-        this.favoritNotificareService = favoritNotificareService;
+        this.shelterAnimals = shelterAnimals;
     }
 
     @GetMapping("/count")
@@ -36,6 +34,14 @@ public class AnimalController {
     @GetMapping("/{id}")
     public ResponseEntity<AnimalResponseDto> getAnimal(@PathVariable Long id) {
         return ResponseEntity.ok(animalService.getAnimal(id));
+    }
+
+    @GetMapping("/photos/{photoId}")
+    public ResponseEntity<byte[]> getPhoto(@PathVariable long photoId) {
+        var photo = shelterAnimals.readPhoto(photoId);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(photo.contentType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(10)).cachePublic())
+                .header("X-Content-Type-Options", "nosniff").body(photo.bytes());
     }
 
     @GetMapping
@@ -65,21 +71,13 @@ public class AnimalController {
         return ResponseEntity.ok(animals);
     }
 
-    //endpoint-ul de schimbare status Agnes
     @PatchMapping("/{id}/status")
     public ResponseEntity<AnimalResponseDto> updateStatus(
+            @RequestAttribute(VERIFIED_SESSION_ATTRIBUTE) AccountSession session,
             @PathVariable Long id,
             @RequestParam String status
     ) {
-        Animal animal = animalRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Animalul nu exista"));
-
-        String oldStatus = animal.getStatus();
-        animal.setStatus(status);
-        animalRepository.save(animal);
-
-        favoritNotificareService.notifyOnStatusChange(animal, oldStatus, status);
-
+        shelterAnimals.updateStatus(session.account().id(), id, status);
         return ResponseEntity.ok(animalService.getAnimal(id));
     }
 }

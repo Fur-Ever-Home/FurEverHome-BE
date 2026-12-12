@@ -20,7 +20,7 @@ public class Animal {
         @Id
         @GeneratedValue(strategy = GenerationType.IDENTITY)
         @Column(name = "id_animal")
-        private Long Id;
+        private Long id;
 
         @Column(name = "nume")
         private String name;
@@ -54,6 +54,9 @@ public class Animal {
 
         @Column(name = "data_adaugare")
         private LocalDateTime createdAt;
+
+        @Column(name = "data_adoptie", secondPrecision = 6)
+        private LocalDateTime adoptedAt;
 
         @Column(name = "temperament")
         private String temperament;
