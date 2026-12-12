@@ -9,7 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import proiect_ispgl.proiect_ispgl.Model.Animal;
 import proiect_ispgl.proiect_ispgl.Model.CentruAnimale;
 import proiect_ispgl.proiect_ispgl.Model.FisaMedicala;
-import proiect_ispgl.proiect_ispgl.Model.ImagineAnimal;
+import proiect_ispgl.proiect_ispgl.dto.AnimalPhotoLink;
 import proiect_ispgl.proiect_ispgl.Repository.AnimalRepository;
 import proiect_ispgl.proiect_ispgl.Repository.CentruAnimaleRepository;
 import proiect_ispgl.proiect_ispgl.Repository.FisaMedicalaRepository;
@@ -48,7 +48,7 @@ class AnimalServiceTest {
         funding = mock(AnimalFundingService.class);
         service = new AnimalService(animals, medical, images, centers, treatments, funding);
         when(medical.findByAnimalIdIn(anyCollection())).thenReturn(List.of());
-        when(images.findByAnimalIdInOrderByIsMainDescIdAsc(anyCollection())).thenReturn(List.of());
+        when(images.findOrderedLinks(anyCollection())).thenReturn(List.of());
         when(centers.findAllById(anyCollection())).thenReturn(List.of());
         when(treatments.findByAnimalIds(anyCollection())).thenReturn(Map.of());
         when(funding.getFunding(anyCollection())).thenReturn(Map.of());
@@ -133,9 +133,9 @@ class AnimalServiceTest {
                 .microchipped(true).allergiesAndConditions("Alergie de test")
                 .healthStatus("Sub tratament").build();
         when(medical.findByAnimalIdIn(List.of(12L))).thenReturn(List.of(file));
-        when(images.findByAnimalIdInOrderByIsMainDescIdAsc(List.of(12L))).thenReturn(List.of(
-                photo(9L, 12L, "main.jpg", true), photo(1L, 12L, "secondary.jpg", false),
-                photo(2L, 12L, "secondary.jpg", false), photo(3L, 12L, null, false)));
+        when(images.findOrderedLinks(List.of(12L))).thenReturn(List.of(
+                new AnimalPhotoLink(12L, "main.jpg"), new AnimalPhotoLink(12L, "secondary.jpg"),
+                new AnimalPhotoLink(12L, "secondary.jpg"), new AnimalPhotoLink(12L, null)));
         MedicalTreatmentDto treatment = new MedicalTreatmentDto(6, "Control", "Evaluare",
                 "Descriere tratament", LocalDate.of(2026, 11, 12));
         when(treatments.findByAnimalIds(List.of(12L))).thenReturn(Map.of(12L, List.of(treatment)));
@@ -224,14 +224,11 @@ class AnimalServiceTest {
     }
 
     @Test
-    void mainPhotoWinsOverUnorderedPhotosWithNullableMainFlags() {
+    void preservesOrderedGalleryFromRepository() {
         when(animals.findById(16L)).thenReturn(Optional.of(animal(16L, "fizica")));
-        ImagineAnimal nullableFlag = ImagineAnimal.builder().id(1L).animalId(16L)
-                .imageUrl("unknown-main-flag.jpg").isMain(null).build();
-        when(images.findByAnimalIdInOrderByIsMainDescIdAsc(List.of(16L))).thenReturn(List.of(
-                photo(8L, 16L, "last-secondary.jpg", false), nullableFlag,
-                photo(9L, 16L, "actual-main.jpg", true),
-                photo(3L, 16L, "first-secondary.jpg", false)));
+        when(images.findOrderedLinks(List.of(16L))).thenReturn(List.of(
+                new AnimalPhotoLink(16L, "actual-main.jpg"), new AnimalPhotoLink(16L, "unknown-main-flag.jpg"),
+                new AnimalPhotoLink(16L, "first-secondary.jpg"), new AnimalPhotoLink(16L, "last-secondary.jpg")));
 
         AnimalResponseDto dto = assertDoesNotThrow(() -> service.getAnimal(16L));
 
@@ -273,7 +270,4 @@ class AnimalServiceTest {
         return animal;
     }
 
-    private ImagineAnimal photo(Long id, Long animalId, String url, boolean main) {
-        return ImagineAnimal.builder().id(id).animalId(animalId).imageUrl(url).isMain(main).build();
-    }
 }

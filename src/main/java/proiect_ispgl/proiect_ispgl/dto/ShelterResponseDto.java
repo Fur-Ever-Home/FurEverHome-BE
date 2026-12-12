@@ -18,7 +18,8 @@ public record ShelterResponseDto(
         long otherCount,
         SocialLinks socialLinks,
         BigDecimal latitude,
-        BigDecimal longitude
+        BigDecimal longitude,
+        String imageUrl
 ) {
     public record SocialLinks(String instagram, String facebook) {}
 }

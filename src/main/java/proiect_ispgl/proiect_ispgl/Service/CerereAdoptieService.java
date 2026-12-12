@@ -21,9 +21,14 @@ public class CerereAdoptieService {
             DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ro-RO"));
 
     private final CerereAdoptieRepository cerereAdoptieRepository;
+    private final VisitCalendarService visitCalendar;
+    private final CenterAdoptionService centerAdoption;
 
-    public CerereAdoptieService(CerereAdoptieRepository cerereAdoptieRepository) {
+    public CerereAdoptieService(CerereAdoptieRepository cerereAdoptieRepository, VisitCalendarService visitCalendar,
+                                CenterAdoptionService centerAdoption) {
         this.cerereAdoptieRepository = cerereAdoptieRepository;
+        this.visitCalendar = visitCalendar;
+        this.centerAdoption = centerAdoption;
     }
 
     @Transactional(readOnly = true)
@@ -53,13 +58,10 @@ public class CerereAdoptieService {
         entity.setAdapostNume(nonBlank(dto.shelterName(), "Adăpost FurEverHome"));
         entity.setLocatieAdapost(trimToNull(dto.shelterLocation()));
 
-        String status = nonBlank(dto.status(), "in_review");
-        entity.setStatus(status);
-        entity.setEtapa(resolveStageNumber(dto.stage(), status));
+        entity.setStatus("in_review");
+        entity.setEtapa(2);
 
-        String todayRo = LocalDate.now().format(RO_DATE_FORMAT);
-        entity.setDataTrimitere(nonBlank(dto.submittedDate(), todayRo));
-        entity.setDataFinalizare(trimToNull(dto.completedDate()));
+        entity.setDataTrimitere(LocalDate.now(VisitCalendarService.VISIT_ZONE).format(RO_DATE_FORMAT));
 
         String visitDate = trimToNull(dto.visitDate());
         String visitTime = trimToNull(dto.visitTime());
@@ -72,12 +74,15 @@ public class CerereAdoptieService {
                 visitTime = truncate(split[1].trim(), 20);
             }
         }
+        if (visitDate == null || visitTime == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Data și ora vizitei sunt obligatorii");
+        }
+        entity.setProgramareId(visitCalendar.reserve(userId, parsedAnimalId, visitDate, visitTime));
         entity.setDataVizita(truncate(visitDate, 20));
         entity.setOraVizita(truncate(visitTime, 20));
         entity.setIntervalPreferat(truncate(trimToNull(dto.preferredSlot()), 150));
 
         entity.setMesajAdapost(trimToNull(firstNonBlank(dto.applicantNotes(), dto.reviewNote())));
-        entity.setObservatiiStatus(trimToNull(firstNonBlank(dto.reviewNote(), dto.approvedNote())));
         entity.setDetaliiAplicant(trimToNull(dto.applicantDetails()));
         entity.setNumeSemnatura(truncate(trimToNull(dto.signatureName()), 200));
         entity.setSemnaturaImagine(trimToNull(dto.signatureImage()));
@@ -97,13 +102,11 @@ public class CerereAdoptieService {
         if (id == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cererea nu a fost găsită");
         }
-        CerereAdoptie entity = cerereAdoptieRepository.findByIdAndUtilizatorId(id, userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cererea nu există"));
-        cerereAdoptieRepository.delete(entity);
+        centerAdoption.cancelAsAdopter(userId, id);
     }
 
     private AdoptionRequestDTO toDto(CerereAdoptie e) {
-        String status = nonBlank(e.getStatus(), "in_review");
+        String status = CenterAdoptionService.canonicalStatus(e.getStatus());
         int etapa = e.getEtapa() != null ? e.getEtapa() : 1;
         String stage = etapa >= 3 || "approved".equals(status) || "completed".equals(status)
                 ? "approved"
@@ -113,6 +116,7 @@ public class CerereAdoptieService {
             case "approved" -> "Aprobat";
             case "completed" -> "Finalizată";
             case "cancelled" -> "Anulată";
+            case "rejected" -> "Respinsă";
             default -> "În analiză";
         };
 
@@ -171,16 +175,6 @@ public class CerereAdoptieService {
         } catch (NumberFormatException ex) {
             return null;
         }
-    }
-
-    private int resolveStageNumber(String stage, String status) {
-        if ("approved".equals(stage) || "completed".equals(stage) || "approved".equals(status) || "completed".equals(status)) {
-            return 3;
-        }
-        if ("review".equals(stage) || "in_review".equals(status)) {
-            return 2;
-        }
-        return 1;
     }
 
     private String nonBlank(String val, String fallback) {

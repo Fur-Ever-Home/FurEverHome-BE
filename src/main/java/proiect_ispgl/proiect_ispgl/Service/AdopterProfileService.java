@@ -31,8 +31,9 @@ public class AdopterProfileService {
         this.profilAdoptatorRepository = profilAdoptatorRepository;
     }
 
+    @Transactional(readOnly = true)
     public AdopterProfileDTO getProfile(Integer userId) {
-        Utilizator user = utilizatorRepository.findById(userId)
+        Utilizator user = utilizatorRepository.findByIdUtilizator(userId.longValue())
                 .orElseThrow(() -> new NoSuchElementException("Utilizatorul nu a fost găsit"));
 
         AdopterProfileDTO dto = new AdopterProfileDTO();
@@ -59,18 +60,23 @@ public class AdopterProfileService {
         dto.setHasGarden(nvl(p.getAreCurte()));
         dto.setGardenArea(p.getSuprafataCurte() != null ? p.getSuprafataCurte().stripTrailingZeros().toPlainString() : "");
         dto.setGardenFenced(nvl(p.getCurteImprejmuita()));
+        dto.setFenceHeight(nvl(p.getInaltimeGard()));
         dto.setHasFloors(nvl(p.getAreEtaje()));
+        dto.setHasElevator(nvl(p.getAreLift()));
         dto.setOccupation(nvl(p.getSituatieProfesionala()));
         dto.setOccupationField(nvl(p.getOcupatieDomeniu()));
         dto.setWorkMode(nvl(p.getProgramZilnic()));
         dto.setHouseholdSize(nvl(p.getNrPersoaneLocuinta()));
         dto.setChildren(nvl(p.getNrCopiiLocuinta()));
+        dto.setChildrenVisit(nvl(p.getCopiiInVizita()));
         dto.setFamilyAgrees(nvl(p.getAcordMembriFamilie()));
         dto.setCanCollect(nvl(p.getPoatePreluaPersonal()));
         dto.setMaxPickupKm(p.getMaxPickupKm() != null ? p.getMaxPickupKm().stripTrailingZeros().toPlainString() : "");
         dto.setExperienceLevel(nvl(p.getExperientaAnimale()));
         dto.setExperienceDetails(nvl(p.getDetaliiExperienta()));
         dto.setOtherPets(nvl(p.getAreAlteAnimale()));
+        dto.setFirstOfSpecies(nvl(p.getPrimulDinSpecie()));
+        dto.setPetsSterilized(nvl(p.getAnimaleSterilizate()));
         dto.setHoursAlone(nvl(p.getOreSingurZi()));
         dto.setDaysAlone(nvl(p.getZileSingurSaptamana()));
         dto.setPlaceWhenAlone(nvl(p.getUndeStaSingur()));
@@ -83,6 +89,7 @@ public class AdopterProfileService {
         dto.setVacationPlan(nvl(p.getIngrijireVacante()));
         dto.setAdoptionPlans(nvl(p.getPlanIngrijireAdoptie()));
         dto.setAutofill(notBlankOrDefault(p.getAutoCompletare(), "yes"));
+        dto.setAutoSync(notBlankOrDefault(p.getSincronizareAutomata(), "no"));
 
         if (p.getSpeciiDorite() != null) {
             dto.setSpeciesInterest(new ArrayList<>(p.getSpeciiDorite()));
@@ -103,10 +110,10 @@ public class AdopterProfileService {
             dto.setCurrentPets(pets);
         }
 
-        if (p.getAcordMonitorizare() != null) {
-            dto.setAcceptsFollowUp(asYesNo(p.getAcordMonitorizare().get("acceptsFollowUp")));
-            dto.setAgreesToNotify(asYesNo(p.getAcordMonitorizare().get("agreesToNotify")));
-            dto.setAgreesToUpdates(asYesNo(p.getAcordMonitorizare().get("agreesToUpdates")));
+        if (p.getAcordMonitorizare() instanceof Map<?, ?> agreement) {
+            dto.setAcceptsFollowUp(asYesNo(agreement.get("acceptsFollowUp")));
+            dto.setAgreesToNotify(asYesNo(agreement.get("agreesToNotify")));
+            dto.setAgreesToUpdates(asYesNo(agreement.get("agreesToUpdates")));
         }
 
         return dto;
@@ -114,7 +121,7 @@ public class AdopterProfileService {
 
     @Transactional
     public AdopterProfileDTO saveProfile(Integer userId, AdopterProfileDTO dto) {
-        Utilizator user = utilizatorRepository.findById(userId)
+        Utilizator user = utilizatorRepository.findForUpdateByIdUtilizator(userId.longValue())
                 .orElseThrow(() -> new NoSuchElementException("Utilizatorul nu a fost găsit"));
 
         user.setPrenume(nvl(dto.getFirstName()));
@@ -146,7 +153,10 @@ public class AdopterProfileService {
         p.setDetaliiExperienta(nvl(dto.getExperienceDetails()));
         p.setSpeciiDorite(dto.getSpeciesInterest() != null ? dto.getSpeciesInterest() : List.of());
         p.setAutoCompletare(notBlankOrDefault(dto.getAutofill(), "yes"));
+        p.setSincronizareAutomata(notBlankOrDefault(dto.getAutoSync(), "no"));
         p.setAreAlteAnimale(nvl(dto.getOtherPets()));
+        p.setPrimulDinSpecie(nvl(dto.getFirstOfSpecies()));
+        p.setAnimaleSterilizate(nvl(dto.getPetsSterilized()));
         p.setOreSingurZi(nvl(dto.getHoursAlone()));
         p.setZileSingurSaptamana(nvl(dto.getDaysAlone()));
         p.setUndeStaSingur(nvl(dto.getPlaceWhenAlone()));
@@ -171,11 +181,14 @@ public class AdopterProfileService {
         p.setGrupaVarsta(nvl(dto.getAgeGroup()));
         p.setRegimLocuinta(nvl(dto.getTenure()));
         p.setAreEtaje(nvl(dto.getHasFloors()));
+        p.setAreLift(nvl(dto.getHasElevator()));
         p.setCurteImprejmuita(nvl(dto.getGardenFenced()));
+        p.setInaltimeGard(nvl(dto.getFenceHeight()));
         p.setSituatieProfesionala(nvl(dto.getOccupation()));
         p.setOcupatieDomeniu(nvl(dto.getOccupationField()));
         p.setNrPersoaneLocuinta(nvl(dto.getHouseholdSize()));
         p.setNrCopiiLocuinta(nvl(dto.getChildren()));
+        p.setCopiiInVizita(nvl(dto.getChildrenVisit()));
         p.setAcordMembriFamilie(nvl(dto.getFamilyAgrees()));
         p.setPoatePreluaPersonal(nvl(dto.getCanCollect()));
         p.setSchimbareProgram(nvl(dto.getChangesSchedule()));
@@ -192,7 +205,6 @@ public class AdopterProfileService {
         p.setAcordMonitorizare(acord);
         p.setUpdatedAt(LocalDateTime.now());
 
-        p.setAnimaleActuale(petsList);
         p.setDescrieriAnimale(petsList);
 
         profilAdoptatorRepository.save(p);

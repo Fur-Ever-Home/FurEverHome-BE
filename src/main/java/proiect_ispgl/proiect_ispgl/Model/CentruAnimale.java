@@ -75,6 +75,27 @@ public class CentruAnimale {
     @Column(name = "url_instagram", length = 255)
     private String urlInstagram;
 
+    @Column(name = "tip_organizatie", length = 30)
+    private String tipOrganizatie;
+
+    @Column(name = "persoana_contact", length = 150)
+    private String persoanaContact;
+
+    @Column(name = "titular_cont", length = 200)
+    private String titularCont;
+
+    @Column(name = "banca", length = 150)
+    private String banca;
+
+    @Column(name = "iban", length = 42)
+    private String iban;
+
+    @Column(name = "contributie_standard_ron", precision = 10, scale = 2)
+    private BigDecimal contributieStandard;
+
+    @Column(name = "accepta_donatii", nullable = false)
+    private Boolean acceptaDonatii = false;
+
     public CentruAnimale(Integer idCentru, String numeCentru) {
         this.idCentru = idCentru;
         this.numeCentru = numeCentru;

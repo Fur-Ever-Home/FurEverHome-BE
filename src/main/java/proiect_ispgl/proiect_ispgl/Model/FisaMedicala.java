@@ -2,6 +2,8 @@ package proiect_ispgl.proiect_ispgl.Model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.*;
@@ -15,6 +17,7 @@ import lombok.*;
 @Builder
 public class FisaMedicala {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "nr_fisa")
     private Long id;
 

@@ -6,6 +6,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.LinkedHashMap;
 
 @Entity
 @Table(name = "cereri_adoptie")
@@ -50,6 +51,9 @@ public class CerereAdoptie {
     @Column(name = "ora_vizita", length = 20)
     private String oraVizita;
 
+    @Column(name = "id_programare")
+    private Integer programareId;
+
     @Column(name = "interval_preferat", length = 150)
     private String intervalPreferat;
 
@@ -70,7 +74,7 @@ public class CerereAdoptie {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "conditii_acceptate", columnDefinition = "jsonb")
-    private Map<String, Object> conditiiAcceptate;
+    private Object conditiiAcceptate;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
@@ -130,6 +134,9 @@ public class CerereAdoptie {
     public String getOraVizita() { return oraVizita; }
     public void setOraVizita(String oraVizita) { this.oraVizita = oraVizita; }
 
+    public Integer getProgramareId() { return programareId; }
+    public void setProgramareId(Integer programareId) { this.programareId = programareId; }
+
     public String getIntervalPreferat() { return intervalPreferat; }
     public void setIntervalPreferat(String intervalPreferat) { this.intervalPreferat = intervalPreferat; }
 
@@ -148,7 +155,14 @@ public class CerereAdoptie {
     public String getSemnaturaImagine() { return semnaturaImagine; }
     public void setSemnaturaImagine(String semnaturaImagine) { this.semnaturaImagine = semnaturaImagine; }
 
-    public Map<String, Object> getConditiiAcceptate() { return conditiiAcceptate; }
+    public Map<String, Object> getConditiiAcceptate() {
+        if (!(conditiiAcceptate instanceof Map<?, ?> stored)) return Map.of();
+        Map<String, Object> conditions = new LinkedHashMap<>();
+        stored.forEach((key, value) -> {
+            if (key instanceof String condition) conditions.put(condition, value);
+        });
+        return conditions;
+    }
     public void setConditiiAcceptate(Map<String, Object> conditiiAcceptate) { this.conditiiAcceptate = conditiiAcceptate; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }

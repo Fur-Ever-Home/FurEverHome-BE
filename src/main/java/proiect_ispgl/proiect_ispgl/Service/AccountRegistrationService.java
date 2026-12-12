@@ -149,7 +149,7 @@ public class AccountRegistrationService {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
-    private static String normalizeCui(String value) {
+    public static String normalizeCui(String value) {
         var matcher = CUI.matcher(trim(value).replace(" ", "").toUpperCase(Locale.ROOT));
         return matcher.matches() ? matcher.group(1).replaceFirst("^0+", "") : "";
     }

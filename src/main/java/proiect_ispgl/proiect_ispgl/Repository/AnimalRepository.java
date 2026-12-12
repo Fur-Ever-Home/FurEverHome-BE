@@ -18,4 +18,7 @@ public interface AnimalRepository extends JpaRepository<Animal, Long> {
     List<Animal> findBySpeciesNotInIgnoreCase(Collection<String> excludedSpecies);
 
     List<Animal> findByCenterId(Integer centerId);
+
+    @Query("select a.status from Animal a where a.id = :id")
+    String findCurrentStatus(Long id);
 }

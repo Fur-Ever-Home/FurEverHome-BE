@@ -30,7 +30,7 @@ public class ShelterRepository {
                 )
                 SELECT c.id_centru, c.nume_centru, c.judet, c.oras, c.adresa, c.nr_telefon,
                        c.program_lucru, c.email, c.nr_maxim_animale, c.url_instagram, c.url_facebook,
-                       c.latitudine, c.longitudine,
+                       c.latitudine, c.longitudine, c.url_poza_profil,
                        COALESCE(totals.animals_count, 0) AS animals_count,
                        COALESCE(totals.cats_count, 0) AS cats_count,
                        COALESCE(totals.dogs_count, 0) AS dogs_count
@@ -51,7 +51,8 @@ public class ShelterRepository {
                     row.getObject("nr_maxim_animale", Integer.class),
                     animalsCount, catsCount, dogsCount, animalsCount - catsCount - dogsCount,
                     new ShelterResponseDto.SocialLinks(row.getString("url_instagram"), row.getString("url_facebook")),
-                    row.getBigDecimal("latitudine"), row.getBigDecimal("longitudine")
+                    row.getBigDecimal("latitudine"), row.getBigDecimal("longitudine"),
+                    row.getString("url_poza_profil")
             );
         });
     }

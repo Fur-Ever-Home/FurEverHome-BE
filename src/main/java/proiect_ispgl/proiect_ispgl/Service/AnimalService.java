@@ -7,7 +7,7 @@ import org.springframework.web.server.ResponseStatusException;
 import proiect_ispgl.proiect_ispgl.Model.Animal;
 import proiect_ispgl.proiect_ispgl.Model.CentruAnimale;
 import proiect_ispgl.proiect_ispgl.Model.FisaMedicala;
-import proiect_ispgl.proiect_ispgl.Model.ImagineAnimal;
+import proiect_ispgl.proiect_ispgl.dto.AnimalPhotoLink;
 import proiect_ispgl.proiect_ispgl.Repository.*;
 import proiect_ispgl.proiect_ispgl.dto.AnimalFundingDto;
 import proiect_ispgl.proiect_ispgl.dto.AnimalResponseDto;
@@ -102,8 +102,8 @@ public class AnimalService {
         List<Long> ids = animals.stream().map(Animal::getId).toList();
         var medical = fisaMedicalaRepository.findByAnimalIdIn(ids).stream()
                 .collect(Collectors.toMap(FisaMedicala::getAnimalId, f -> f));
-        var photos = imagineAnimalRepository.findByAnimalIdInOrderByIsMainDescIdAsc(ids).stream()
-                .collect(Collectors.groupingBy(ImagineAnimal::getAnimalId));
+        var photos = imagineAnimalRepository.findOrderedLinks(ids).stream()
+                .collect(Collectors.groupingBy(AnimalPhotoLink::animalId));
         var centerIds = animals.stream().map(Animal::getCenterId).filter(Objects::nonNull).distinct().toList();
         var centers = centruAnimaleRepository.findAllById(centerIds).stream()
                 .collect(Collectors.toMap(CentruAnimale::getIdCentru, CentruAnimale::getNumeCentru));
@@ -114,9 +114,7 @@ public class AnimalService {
         return animals.stream().map(animal -> {
             FisaMedicala file = medical.get(animal.getId());
             List<String> images = photos.getOrDefault(animal.getId(), List.of()).stream()
-                    .sorted(Comparator.comparing((ImagineAnimal image) -> !Boolean.TRUE.equals(image.getIsMain()))
-                            .thenComparing(ImagineAnimal::getId, Comparator.nullsLast(Comparator.naturalOrder())))
-                    .map(ImagineAnimal::getImageUrl).filter(Objects::nonNull).distinct().toList();
+                    .map(AnimalPhotoLink::imageUrl).filter(Objects::nonNull).distinct().toList();
             String shelterDisplay = animal.getCenterId() == null ? null : centers.get(animal.getCenterId());
             if (shelterDisplay == null || shelterDisplay.isBlank()) shelterDisplay = animal.getShelterName();
             AnimalFundingDto support = funding.get(animal.getId());
