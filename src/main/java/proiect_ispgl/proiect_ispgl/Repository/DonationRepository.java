@@ -29,7 +29,7 @@ public class DonationRepository {
                 SELECT id_animal, SUM(suma) AS total
                 FROM donatii_bani
                 WHERE id_animal IN (:animalIds)
-                  AND status_plata = 'confirmata'
+                  AND status_plata = 'FINALIZATA'
                   AND suma > 0
                   AND data_donatie >= :from AND data_donatie < :until
                 GROUP BY id_animal
