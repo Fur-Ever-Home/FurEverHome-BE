@@ -40,6 +40,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class VisitCalendarService {
@@ -298,10 +300,80 @@ public class VisitCalendarService {
         return new CalendarSettings(weekly, blocked, dayHours);
     }
 
+    private static final Pattern TIME_TOKEN = Pattern.compile("\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b");
+
     private WeeklyHours readWeekly(int centerId) {
-        return schedules.findByCenterId(centerId).map(schedule -> new WeeklyHours(
-                new Hours(schedule.getOpens(), schedule.getCloses(), schedule.getDuration(), schedule.getLimit()),
-                schedule.getWeekdays().stream().map(day -> day % 7).distinct().toList())).orElse(null);
+        return schedules.findByCenterId(centerId)
+                .map(schedule -> new WeeklyHours(
+                        new Hours(schedule.getOpens(), schedule.getCloses(), schedule.getDuration(), schedule.getLimit()),
+                        schedule.getWeekdays().stream().map(day -> day % 7).distinct().toList()))
+                .orElseGet(() -> centers.findById(centerId)
+                        .map(center -> parseStandardSchedule(center.getProgramLucru()))
+                        .orElse(null));
+    }
+
+    private static WeeklyHours parseStandardSchedule(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+
+        List<LocalTime> times = new ArrayList<>();
+        Matcher matcher = TIME_TOKEN.matcher(raw);
+        while (matcher.find() && times.size() < 2) {
+            times.add(LocalTime.of(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2))));
+        }
+        LocalTime start = (times.size() == 2 && times.get(0).isBefore(times.get(1))) ? times.get(0) : LocalTime.of(9, 0);
+        LocalTime end = (times.size() == 2 && times.get(0).isBefore(times.get(1))) ? times.get(1) : LocalTime.of(17, 0);
+
+        String norm = Normalizer.normalize(raw, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT);
+
+        List<Integer> weekdays = parseWeekdays(norm);
+        int stepMinutes = 60; // sau 90 pentru o oră și jumătate
+        int maxVisits = (int) java.time.Duration.between(start, end).toMinutes() / stepMinutes;
+        return new WeeklyHours(new Hours(start, end, stepMinutes, Math.max(1, maxVisits)), weekdays);
+    }
+
+    private static final Pattern DAY_RANGE = Pattern.compile(
+            "(luni|marti|miercuri|joi|vineri|sambata|duminica)\\s*[-]\\s*(luni|marti|miercuri|joi|vineri|sambata|duminica)"
+    );
+
+    private static List<Integer> parseWeekdays(String norm) {
+        String clean = norm.replaceAll("[\\u2010-\\u2015\\u2212]", "-").replaceAll("\\s+", " ");
+
+        if (clean.contains("zilnic") || clean.matches(".*\\bl\\s*-\\s*d\\b.*")) {
+            return List.of(1, 2, 3, 4, 5, 6, 0);
+        }
+        if (clean.matches(".*\\bl\\s*-\\s*s\\b.*")) {
+            return List.of(1, 2, 3, 4, 5, 6);
+        }
+        if (clean.matches(".*\\bl\\s*-\\s*v\\b.*")) {
+            return List.of(1, 2, 3, 4, 5);
+        }
+
+        List<String> order = List.of("luni", "marti", "miercuri", "joi", "vineri", "sambata", "duminica");
+        List<Integer> codes = List.of(1, 2, 3, 4, 5, 6, 0);
+
+        Matcher range = DAY_RANGE.matcher(clean);
+        if (range.find()) {
+            int startIdx = order.indexOf(range.group(1));
+            int endIdx = order.indexOf(range.group(2));
+            if (startIdx >= 0 && endIdx >= 0) {
+                List<Integer> days = new ArrayList<>();
+                int i = startIdx;
+                while (true) {
+                    days.add(codes.get(i));
+                    if (i == endIdx) break;
+                    i = (i + 1) % 7;
+                }
+                return days;
+            }
+        }
+
+        List<Integer> found = new ArrayList<>();
+        for (int i = 0; i < order.size(); i++) {
+            if (clean.contains(order.get(i))) found.add(codes.get(i));
+        }
+        return found.isEmpty() ? List.of(1, 2, 3, 4, 5) : found;
     }
 
     private Map<LocalDate, List<Visit>> readVisits(int centerId, LocalDate start, LocalDate end,

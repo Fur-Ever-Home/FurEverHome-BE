@@ -66,7 +66,10 @@ public class ShelterMeController {
             @NotNull @Size(max = 20) String phone,
             @NotBlank @Email @Pattern(regexp = "^[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+\\.[A-Za-z]+$") @Size(max = 120) String email,
             @NotNull @Size(max = 255) String website,
-            @NotNull @Size(max = 1500) String description
+            @Size(max = 255) String facebook,
+            @Size(max = 255) String instagram,
+            @NotNull @Size(max = 1500) String description,
+            @Size(max = 1500) String descriptionEn
     ) {}
 
     public record BankSettings(
@@ -124,23 +127,23 @@ public class ShelterMeController {
                 .orElseGet(CentruAnimale::new);
 
         shelter.setIdUtilizator(userId);
-        shelter.setNumeCentru(body.getNumeCentru());
-        shelter.setCodTara(body.getCodTara());
-        shelter.setNrTelefon(body.getNrTelefon());
-        shelter.setEmail(body.getEmail());
-        shelter.setAdresa(body.getAdresa());
-        shelter.setProgramLucru(body.getProgramLucru());
-        shelter.setLatitudine(body.getLatitudine());
-        shelter.setLongitudine(body.getLongitudine());
-        shelter.setUrlPozaProfil(body.getUrlPozaProfil());
-        shelter.setDescriereRo(body.getDescriereRo());
-        shelter.setDescriereEn(body.getDescriereEn());
-        shelter.setOras(body.getOras());
-        shelter.setJudet(body.getJudet());
-        shelter.setUrlSiteOficial(body.getUrlSiteOficial());
-        shelter.setNrMaximAnimale(body.getNrMaximAnimale());
-        shelter.setUrlFacebook(body.getUrlFacebook());
-        shelter.setUrlInstagram(body.getUrlInstagram());
+        if (body.getNumeCentru() != null) shelter.setNumeCentru(body.getNumeCentru());
+        if (body.getCodTara() != null) shelter.setCodTara(body.getCodTara());
+        if (body.getNrTelefon() != null) shelter.setNrTelefon(body.getNrTelefon());
+        if (body.getEmail() != null) shelter.setEmail(body.getEmail());
+        if (body.getAdresa() != null) shelter.setAdresa(body.getAdresa());
+        if (body.getProgramLucru() != null) shelter.setProgramLucru(body.getProgramLucru());
+        if (body.getLatitudine() != null) shelter.setLatitudine(body.getLatitudine());
+        if (body.getLongitudine() != null) shelter.setLongitudine(body.getLongitudine());
+        if (body.getUrlPozaProfil() != null) shelter.setUrlPozaProfil(body.getUrlPozaProfil());
+        if (body.getDescriereRo() != null) shelter.setDescriereRo(body.getDescriereRo());
+        if (body.getDescriereEn() != null) shelter.setDescriereEn(body.getDescriereEn());
+        if (body.getOras() != null) shelter.setOras(body.getOras());
+        if (body.getJudet() != null) shelter.setJudet(body.getJudet());
+        if (body.getUrlSiteOficial() != null) shelter.setUrlSiteOficial(body.getUrlSiteOficial());
+        if (body.getNrMaximAnimale() != null) shelter.setNrMaximAnimale(body.getNrMaximAnimale());
+        if (body.getUrlFacebook() != null) shelter.setUrlFacebook(body.getUrlFacebook());
+        if (body.getUrlInstagram() != null) shelter.setUrlInstagram(body.getUrlInstagram());
 
         CentruAnimale saved = centruAnimaleRepository.save(shelter);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
@@ -177,7 +180,10 @@ public class ShelterMeController {
             shelter.setNrTelefon(body.phone().strip());
             shelter.setEmail(body.email().strip());
             shelter.setUrlSiteOficial(body.website().strip());
+            shelter.setUrlFacebook(body.facebook() == null ? "" : body.facebook().strip());
+            shelter.setUrlInstagram(body.instagram() == null ? "" : body.instagram().strip());
             shelter.setDescriereRo(body.description().strip());
+            shelter.setDescriereEn(body.descriptionEn() == null ? "" : body.descriptionEn().strip());
         });
     }
 
@@ -210,7 +216,7 @@ public class ShelterMeController {
     }
 
     private ResponseEntity<SettingsResponse> saveSettings(AccountSession session,
-                                                            BiConsumer<CentruAnimale, Utilizator> update) {
+                                                          BiConsumer<CentruAnimale, Utilizator> update) {
         var user = shelterAccounts.lockUser(session.account().id());
         var shelter = shelterAccounts.findOrInitializeCenter(user);
         update.accept(shelter, user);
