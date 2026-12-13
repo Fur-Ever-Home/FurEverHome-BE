@@ -2,16 +2,19 @@ package proiect_ispgl.proiect_ispgl.Controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import proiect_ispgl.proiect_ispgl.Model.NoutateDonator;
+import proiect_ispgl.proiect_ispgl.Repository.AnimalRepository;
+import proiect_ispgl.proiect_ispgl.Repository.CentruAnimaleRepository;
 import proiect_ispgl.proiect_ispgl.Repository.NoutatiDonatoriRepository;
 import proiect_ispgl.proiect_ispgl.Service.AccountSessionService;
+import proiect_ispgl.proiect_ispgl.Service.FavoritNotificareService;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import proiect_ispgl.proiect_ispgl.Repository.CentruAnimaleRepository;
-import proiect_ispgl.proiect_ispgl.Repository.AnimalRepository;
 
 @RestController
 @RequestMapping("/api/noutati-donatori")
@@ -20,17 +23,23 @@ public class NoutatiDonatoriController {
     private final AccountSessionService sessionService;
     private final CentruAnimaleRepository centruAnimaleRepository;
     private final AnimalRepository animalRepository;
+    private final NamedParameterJdbcTemplate jdbc;
+    private final FavoritNotificareService favoritNotificareService;
 
     public NoutatiDonatoriController(
             NoutatiDonatoriRepository repository,
             AccountSessionService sessionService,
             CentruAnimaleRepository centruAnimaleRepository,
-            AnimalRepository animalRepository
+            AnimalRepository animalRepository,
+            NamedParameterJdbcTemplate jdbc,
+            FavoritNotificareService favoritNotificareService
     ) {
         this.repository = repository;
         this.sessionService = sessionService;
         this.centruAnimaleRepository = centruAnimaleRepository;
         this.animalRepository = animalRepository;
+        this.jdbc = jdbc;
+        this.favoritNotificareService = favoritNotificareService;
     }
 
     public record NoutateRequest(Long idAnimal, String mesaj) {}
@@ -87,7 +96,30 @@ public class NoutatiDonatoriController {
         noutate.setMesaj(body.mesaj().trim());
         noutate.setDataActualizare(LocalDateTime.now());
 
-        return repository.save(noutate);
+        NoutateDonator saved = repository.save(noutate);
+
+        // language=TEXT
+        String donorsSql = """
+                SELECT DISTINCT id_utilizator
+                FROM donatii_bani
+                WHERE id_animal = :idAnimal
+                  AND id_utilizator IS NOT NULL
+                  AND UPPER(status_plata) IN ('FINALIZATA', 'CONFIRMATA')
+                """;
+        List<Integer> donorIds = jdbc.queryForList(
+                donorsSql,
+                new MapSqlParameterSource("idAnimal", body.idAnimal()),
+                Integer.class
+        );
+        for (Integer donorId : donorIds) {
+            favoritNotificareService.createUserNotification(
+                    donorId,
+                    "Noutate pentru " + animal.getName(),
+                    body.mesaj().trim()
+            );
+        }
+
+        return saved;
     }
 
     @GetMapping("/animal/{idAnimal}")

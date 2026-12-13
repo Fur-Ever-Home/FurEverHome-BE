@@ -42,7 +42,7 @@ public class ApiAccessFilter extends OncePerRequestFilter {
     private static final Pattern FAVORITE = Pattern.compile("/api/favorites/[0-9]+");
     private static final Pattern ADOPTION_REQUESTS = Pattern.compile("/api/adoption-requests");
     private static final Pattern ADOPTION_REQUEST_ITEM = Pattern.compile("/api/adoption-requests/[^/]+");
-    private static final Pattern NOTIFICATION_READ = Pattern.compile("/api/notifications/[0-9]+/read");
+    private static final Pattern NOTIFICATION_READ = Pattern.compile("/api/notifications/(?:[na]-)?[0-9]+/read");
     private static final Pattern SHELTER_SETTINGS = Pattern.compile("/api/shelter/me/(identity|contact|bank|photo)");
     private static final String SHELTER_CALENDAR = "/api/shelter/me/calendar";
     private static final Pattern SHELTER_CALENDAR_DAY = Pattern.compile(SHELTER_CALENDAR + "/[0-9]{4}-[0-9]{2}-[0-9]{2}");
@@ -97,7 +97,8 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         boolean notificationsRead = read && ("/api/notifications".equals(path) || "/api/notifications/unread-count".equals(path));
         boolean notificationReadPatch = patch && NOTIFICATION_READ.matcher(path).matches();
 
-        boolean shelterMeRead = read && ("/api/shelter/me".equals(path) || SHELTER_CALENDAR.equals(path) || SHELTER_REQUESTS.equals(path));
+        boolean shelterMeRead = read && ("/api/shelter/me".equals(path) || "/api/shelter/me/reports".equals(path)
+                || SHELTER_CALENDAR.equals(path) || SHELTER_REQUESTS.equals(path));
         boolean shelterMeWrite = (post && ("/api/shelter/me".equals(path) || SHELTER_ANIMALS.equals(path)))
                 || (patch && (SHELTER_SETTINGS.matcher(path).matches() || SHELTER_CALENDAR.equals(path)
                 || SHELTER_CALENDAR_DAY.matcher(path).matches() || SHELTER_REQUEST_ITEM.matcher(path).matches()
