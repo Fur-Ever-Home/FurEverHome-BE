@@ -66,10 +66,10 @@ public class ShelterMeController {
             @NotNull @Size(max = 20) String phone,
             @NotBlank @Email @Pattern(regexp = "^[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+\\.[A-Za-z]+$") @Size(max = 120) String email,
             @NotNull @Size(max = 255) String website,
-            @NotNull @Size(max = 255) String facebook,
-            @NotNull @Size(max = 255) String instagram,
+            @Size(max = 255) String facebook,
+            @Size(max = 255) String instagram,
             @NotNull @Size(max = 1500) String description,
-            @NotNull @Size(max = 1500) String descriptionEn
+            @Size(max = 1500) String descriptionEn
     ) {}
 
     public record BankSettings(
@@ -180,10 +180,10 @@ public class ShelterMeController {
             shelter.setNrTelefon(body.phone().strip());
             shelter.setEmail(body.email().strip());
             shelter.setUrlSiteOficial(body.website().strip());
-            shelter.setUrlFacebook(body.facebook().strip());
-            shelter.setUrlInstagram(body.instagram().strip());
+            shelter.setUrlFacebook(body.facebook() == null ? "" : body.facebook().strip());
+            shelter.setUrlInstagram(body.instagram() == null ? "" : body.instagram().strip());
             shelter.setDescriereRo(body.description().strip());
-            shelter.setDescriereEn(body.descriptionEn().strip());
+            shelter.setDescriereEn(body.descriptionEn() == null ? "" : body.descriptionEn().strip());
         });
     }
 
