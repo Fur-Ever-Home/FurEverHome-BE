@@ -4,7 +4,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import proiect_ispgl.proiect_ispgl.Model.Animal;
+import proiect_ispgl.proiect_ispgl.Model.CentruAnimale;
 import proiect_ispgl.proiect_ispgl.Model.CerereAdoptie;
+import proiect_ispgl.proiect_ispgl.Repository.AnimalRepository;
+import proiect_ispgl.proiect_ispgl.Repository.CentruAnimaleRepository;
 import proiect_ispgl.proiect_ispgl.Repository.CerereAdoptieRepository;
 import proiect_ispgl.proiect_ispgl.dto.AdoptionRequestDTO;
 
@@ -23,12 +27,24 @@ public class CerereAdoptieService {
     private final CerereAdoptieRepository cerereAdoptieRepository;
     private final VisitCalendarService visitCalendar;
     private final CenterAdoptionService centerAdoption;
+    private final AnimalRepository animalRepository;
+    private final CentruAnimaleRepository centruAnimaleRepository;
+    private final FavoritNotificareService favoritNotificareService;
 
-    public CerereAdoptieService(CerereAdoptieRepository cerereAdoptieRepository, VisitCalendarService visitCalendar,
-                                CenterAdoptionService centerAdoption) {
+    public CerereAdoptieService(
+            CerereAdoptieRepository cerereAdoptieRepository,
+            VisitCalendarService visitCalendar,
+            CenterAdoptionService centerAdoption,
+            AnimalRepository animalRepository,
+            CentruAnimaleRepository centruAnimaleRepository,
+            FavoritNotificareService favoritNotificareService
+    ) {
         this.cerereAdoptieRepository = cerereAdoptieRepository;
         this.visitCalendar = visitCalendar;
         this.centerAdoption = centerAdoption;
+        this.animalRepository = animalRepository;
+        this.centruAnimaleRepository = centruAnimaleRepository;
+        this.favoritNotificareService = favoritNotificareService;
     }
 
     @Transactional(readOnly = true)
@@ -93,6 +109,18 @@ public class CerereAdoptieService {
         entity.setConditiiAcceptate(conditions);
 
         CerereAdoptie saved = cerereAdoptieRepository.save(entity);
+
+        animalRepository.findById(parsedAnimalId.longValue())
+                .map(Animal::getCenterId)
+                .flatMap(centruAnimaleRepository::findById)
+                .map(CentruAnimale::getIdUtilizator)
+                .ifPresent(shelterUserId -> favoritNotificareService.createUserNotification(
+                        shelterUserId,
+                        "Cerere nouă de adopție",
+                        "Ai primit o cerere nouă de adopție pentru " + saved.getAnimalNume()
+                                + " (vizită propusă: " + saved.getDataVizita() + ", " + saved.getOraVizita() + ")."
+                ));
+
         return toDto(saved);
     }
 

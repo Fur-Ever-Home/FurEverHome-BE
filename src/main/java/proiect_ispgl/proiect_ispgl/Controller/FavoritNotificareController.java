@@ -4,10 +4,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import proiect_ispgl.proiect_ispgl.Model.AnimalFavorit;
-import proiect_ispgl.proiect_ispgl.Model.NotificareAnimal;
 import proiect_ispgl.proiect_ispgl.Service.AccountSessionService;
 import proiect_ispgl.proiect_ispgl.Service.AccountSessionService.AccountSession;
 import proiect_ispgl.proiect_ispgl.Service.FavoritNotificareService;
+import proiect_ispgl.proiect_ispgl.Service.FavoritNotificareService.NotificationView;
 
 import java.util.List;
 import java.util.Map;
@@ -69,7 +69,7 @@ public class FavoritNotificareController {
     }
 
     @GetMapping("/notifications")
-    public List<NotificareAnimal> getNotifications(
+    public List<NotificationView> getNotifications(
             @RequestAttribute(value = AccountSessionService.VERIFIED_SESSION_ATTRIBUTE, required = false)
             AccountSession session
     ) {
@@ -87,12 +87,12 @@ public class FavoritNotificareController {
     }
 
     @PatchMapping("/notifications/{id}/read")
-    public NotificareAnimal markAsRead(
-            @PathVariable Long id,
+    public Map<String, Object> markAsRead(
+            @PathVariable String id,
             @RequestAttribute(value = AccountSessionService.VERIFIED_SESSION_ATTRIBUTE, required = false)
             AccountSession session
     ) {
-        requireSession(session);
-        return service.markAsRead(id);
+        long userId = requireSession(session).account().id();
+        return service.markAsRead(userId, id);
     }
 }

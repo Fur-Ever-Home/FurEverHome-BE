@@ -86,23 +86,45 @@ public class CenterAdoptionService {
                 request.setStatus(APPROVED);
                 request.setEtapa(3);
                 setAnimalStatus(animal, RESERVED_ANIMAL);
+                notifications.createUserNotification(
+                        request.getUtilizatorId(),
+                        "Cerere de adopție aprobată",
+                        "Cererea ta de adopție pentru " + animal.getName()
+                                + " a fost aprobată! Vizita este confirmată pentru "
+                                + request.getDataVizita() + ", ora " + request.getOraVizita() + "."
+                );
             }
             case REJECT -> {
                 if (REJECTED.equals(current)) break;
                 requireStatus(current, PENDING);
                 calendar.cancelVisit(request, centerId);
                 finishRequest(request, REJECTED, "Cererea a fost respinsă de centru.", LocalDate.now(VisitCalendarService.VISIT_ZONE));
+                notifications.createUserNotification(
+                        request.getUtilizatorId(),
+                        "Cerere de adopție respinsă",
+                        "Cererea ta de adopție pentru " + animal.getName() + " a fost respinsă de centru."
+                );
             }
             case COMPLETE -> {
                 if (COMPLETED.equals(current)) break;
                 requireStatus(current, APPROVED);
                 requireNotAdopted(animal);
                 completeAdoption(request, animal, centerId);
+                notifications.createUserNotification(
+                        request.getUtilizatorId(),
+                        "Adopție finalizată",
+                        "Felicitări! Adopția pentru " + animal.getName() + " a fost finalizată."
+                );
             }
             case CANCEL -> {
                 if (CANCELLED.equals(current)) break;
                 requireStatus(current, APPROVED);
                 cancelRequest(request, centerId, "Vizita a fost anulată de centru.");
+                notifications.createUserNotification(
+                        request.getUtilizatorId(),
+                        "Vizită anulată",
+                        "Vizita pentru " + animal.getName() + " a fost anulată de centru."
+                );
             }
         }
         requests.flush();
