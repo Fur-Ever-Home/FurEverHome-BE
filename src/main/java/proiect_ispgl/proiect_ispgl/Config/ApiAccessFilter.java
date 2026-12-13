@@ -21,6 +21,7 @@ public class ApiAccessFilter extends OncePerRequestFilter {
             "/api/animals",
             "/api/animals/count",
             "/api/shelters",
+            "/api/colaborari/stats",
             ShelterApprovalService.PATH
     );
     private static final Set<String> PUBLIC_POST = Set.of(
@@ -51,6 +52,8 @@ public class ApiAccessFilter extends OncePerRequestFilter {
     private static final Pattern SHELTER_ANIMAL = Pattern.compile(SHELTER_ANIMALS + "/[0-9]+(?:/(?:status|photos))?");
     private static final Pattern DONATION_STATS = Pattern.compile("/api/donatii/centru/[0-9]+/statistici");
     private static final Pattern DONATION_HISTORY = Pattern.compile("/api/donatii/centru/[0-9]+/istoric");
+    private static final Pattern DONOR_UPDATES_ANIMAL = Pattern.compile("/api/noutati-donatori/animal/[0-9]+");
+    private static final Pattern DONOR_UPDATES_CENTER = Pattern.compile("/api/noutati-donatori/centru/[0-9]+");
 
     private final AccountSessionService sessions;
 
@@ -70,7 +73,8 @@ public class ApiAccessFilter extends OncePerRequestFilter {
 
         // 1. Rute publice (nu necesita autentificare)
         if ((read && (PUBLIC_GET.contains(path) || ANIMAL_DETAIL.matcher(path).matches()
-                || ANIMAL_AVAILABILITY.matcher(path).matches() || ANIMAL_PHOTO.matcher(path).matches()))
+                || ANIMAL_AVAILABILITY.matcher(path).matches() || ANIMAL_PHOTO.matcher(path).matches()
+                || DONOR_UPDATES_ANIMAL.matcher(path).matches() || DONOR_UPDATES_CENTER.matcher(path).matches()))
                 || (post && PUBLIC_POST.contains(path))) {
             chain.doFilter(request, response);
             return;
@@ -96,8 +100,8 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         boolean shelterMeRead = read && ("/api/shelter/me".equals(path) || SHELTER_CALENDAR.equals(path) || SHELTER_REQUESTS.equals(path));
         boolean shelterMeWrite = (post && ("/api/shelter/me".equals(path) || SHELTER_ANIMALS.equals(path)))
                 || (patch && (SHELTER_SETTINGS.matcher(path).matches() || SHELTER_CALENDAR.equals(path)
-                    || SHELTER_CALENDAR_DAY.matcher(path).matches() || SHELTER_REQUEST_ITEM.matcher(path).matches()
-                    || SHELTER_ANIMAL.matcher(path).matches() || ANIMAL_STATUS.matcher(path).matches()));
+                || SHELTER_CALENDAR_DAY.matcher(path).matches() || SHELTER_REQUEST_ITEM.matcher(path).matches()
+                || SHELTER_ANIMAL.matcher(path).matches() || ANIMAL_STATUS.matcher(path).matches()));
 
         boolean donationStatsRead = read && DONATION_STATS.matcher(path).matches();
         boolean donationHistoryRead = read && DONATION_HISTORY.matcher(path).matches();
