@@ -1,5 +1,6 @@
 package proiect_ispgl.proiect_ispgl.Repository;
 
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -25,16 +26,20 @@ public class DonationRepository {
                 .addValue("from", from)
                 .addValue("until", until);
         Map<Long, BigDecimal> totals = new HashMap<>();
-        jdbc.query("""
+        //noinspection SqlAggregates,SqlResolve,SqlNoDataSourceInspection
+        // language=TEXT
+        String sql = """
                 SELECT id_animal, SUM(suma) AS total
                 FROM donatii_bani
                 WHERE id_animal IN (:animalIds)
-                  AND status_plata = 'confirmata'
+                  AND UPPER(status_plata) IN ('FINALIZATA', 'CONFIRMATA')
                   AND suma > 0
                   AND data_donatie >= :from AND data_donatie < :until
                 GROUP BY id_animal
-                """, params, (org.springframework.jdbc.core.RowCallbackHandler) rs ->
-                totals.put(rs.getLong("id_animal"), rs.getBigDecimal("total")));
+                """;
+        jdbc.query(sql, params, (RowCallbackHandler) rs -> {
+            totals.put(rs.getLong("id_animal"), rs.getBigDecimal("total"));
+        });
         return totals;
     }
 }

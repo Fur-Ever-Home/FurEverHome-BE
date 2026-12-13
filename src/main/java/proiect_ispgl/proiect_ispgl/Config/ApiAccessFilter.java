@@ -21,6 +21,7 @@ public class ApiAccessFilter extends OncePerRequestFilter {
             "/api/animals",
             "/api/animals/count",
             "/api/shelters",
+            "/api/colaborari/stats",
             ShelterApprovalService.PATH
     );
     private static final Set<String> PUBLIC_POST = Set.of(
@@ -49,6 +50,10 @@ public class ApiAccessFilter extends OncePerRequestFilter {
     private static final Pattern SHELTER_REQUEST_ITEM = Pattern.compile(SHELTER_REQUESTS + "/[0-9]+");
     private static final String SHELTER_ANIMALS = "/api/shelter/me/animals";
     private static final Pattern SHELTER_ANIMAL = Pattern.compile(SHELTER_ANIMALS + "/[0-9]+(?:/(?:status|photos))?");
+    private static final Pattern DONATION_STATS = Pattern.compile("/api/donatii/centru/[0-9]+/statistici");
+    private static final Pattern DONATION_HISTORY = Pattern.compile("/api/donatii/centru/[0-9]+/istoric");
+    private static final Pattern DONOR_UPDATES_ANIMAL = Pattern.compile("/api/noutati-donatori/animal/[0-9]+");
+    private static final Pattern DONOR_UPDATES_CENTER = Pattern.compile("/api/noutati-donatori/centru/[0-9]+");
 
     private final AccountSessionService sessions;
 
@@ -68,7 +73,8 @@ public class ApiAccessFilter extends OncePerRequestFilter {
 
         // 1. Rute publice (nu necesita autentificare)
         if ((read && (PUBLIC_GET.contains(path) || ANIMAL_DETAIL.matcher(path).matches()
-                || ANIMAL_AVAILABILITY.matcher(path).matches() || ANIMAL_PHOTO.matcher(path).matches()))
+                || ANIMAL_AVAILABILITY.matcher(path).matches() || ANIMAL_PHOTO.matcher(path).matches()
+                || DONOR_UPDATES_ANIMAL.matcher(path).matches() || DONOR_UPDATES_CENTER.matcher(path).matches()))
                 || (post && PUBLIC_POST.contains(path))) {
             chain.doFilter(request, response);
             return;
@@ -94,15 +100,26 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         boolean shelterMeRead = read && ("/api/shelter/me".equals(path) || SHELTER_CALENDAR.equals(path) || SHELTER_REQUESTS.equals(path));
         boolean shelterMeWrite = (post && ("/api/shelter/me".equals(path) || SHELTER_ANIMALS.equals(path)))
                 || (patch && (SHELTER_SETTINGS.matcher(path).matches() || SHELTER_CALENDAR.equals(path)
-                    || SHELTER_CALENDAR_DAY.matcher(path).matches() || SHELTER_REQUEST_ITEM.matcher(path).matches()
-                    || SHELTER_ANIMAL.matcher(path).matches() || ANIMAL_STATUS.matcher(path).matches()));
+                || SHELTER_CALENDAR_DAY.matcher(path).matches() || SHELTER_REQUEST_ITEM.matcher(path).matches()
+                || SHELTER_ANIMAL.matcher(path).matches() || ANIMAL_STATUS.matcher(path).matches()));
+
+        boolean donationStatsRead = read && DONATION_STATS.matcher(path).matches();
+        boolean donationHistoryRead = read && DONATION_HISTORY.matcher(path).matches();
+        boolean myDonationsRead = read && "/api/donatii/mele".equals(path);
+        boolean donorUpdateWrite = post && "/api/noutati-donatori".equals(path);
+        boolean donorUpdatesRead = read && "/api/noutati-donatori/mele".equals(path);
 
         boolean knownRoute = sessionRoute || logoutRoute
                 || favoritesRead || favoriteWrite
                 || profileRead || profileWrite
                 || adoptionRead || adoptionWrite
                 || notificationsRead || notificationReadPatch
-                || shelterMeRead || shelterMeWrite;
+                || shelterMeRead || shelterMeWrite
+                || donationStatsRead
+                || donationHistoryRead
+                || donorUpdateWrite
+                || donorUpdatesRead
+                || myDonationsRead;
 
         if (!knownRoute) {
             reject(response, HttpServletResponse.SC_NOT_FOUND, "NOT_FOUND");
@@ -121,13 +138,18 @@ public class ApiAccessFilter extends OncePerRequestFilter {
         }
 
         // 4. Verificarea rolului
-        boolean requiresAdopterRole = favoriteWrite || profileRead || profileWrite || adoptionRead || adoptionWrite;
+        boolean requiresAdopterRole = favoriteWrite || profileRead || profileWrite
+                || adoptionRead || adoptionWrite || donorUpdatesRead || myDonationsRead;
         if (requiresAdopterRole && !"adopter".equals(session.account().role())) {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
             return;
         }
 
-        boolean requiresShelterRole = shelterMeRead || shelterMeWrite;
+        boolean requiresShelterRole = shelterMeRead
+                || shelterMeWrite
+                || donationStatsRead
+                || donationHistoryRead
+                || donorUpdateWrite;
         if (requiresShelterRole && !"shelter".equals(session.account().role())) {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
             return;
@@ -135,7 +157,7 @@ public class ApiAccessFilter extends OncePerRequestFilter {
 
         // 5. Verificarea token-ului CSRF (pentru operatiile care modifica starea)
         boolean requiresCsrf = logoutRoute || favoriteWrite || profileWrite
-                || adoptionWrite || notificationReadPatch || shelterMeWrite;
+                || adoptionWrite || notificationReadPatch || shelterMeWrite || donorUpdateWrite;
         if (requiresCsrf && !session.matchesCsrfToken(request.getHeader(AccountSessionService.CSRF_HEADER))) {
             reject(response, HttpServletResponse.SC_FORBIDDEN, "INVALID_CSRF_TOKEN");
             return;

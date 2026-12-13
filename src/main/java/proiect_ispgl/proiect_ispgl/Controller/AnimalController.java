@@ -4,14 +4,17 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import proiect_ispgl.proiect_ispgl.Model.Animal;
+import proiect_ispgl.proiect_ispgl.Repository.AnimalRepository;
 import proiect_ispgl.proiect_ispgl.Service.AccountSessionService.AccountSession;
 import proiect_ispgl.proiect_ispgl.Service.AnimalService;
+import proiect_ispgl.proiect_ispgl.Service.FavoritNotificareService;
 import proiect_ispgl.proiect_ispgl.Service.ShelterAnimalService;
 import proiect_ispgl.proiect_ispgl.dto.AnimalCountDto;
 import proiect_ispgl.proiect_ispgl.dto.AnimalResponseDto;
 
-import java.util.List;
 import java.time.Duration;
+import java.util.List;
 
 import static proiect_ispgl.proiect_ispgl.Service.AccountSessionService.VERIFIED_SESSION_ATTRIBUTE;
 
@@ -20,10 +23,17 @@ import static proiect_ispgl.proiect_ispgl.Service.AccountSessionService.VERIFIED
 public class AnimalController {
     private final AnimalService animalService;
     private final ShelterAnimalService shelterAnimals;
+    private final AnimalRepository animalRepository;
+    private final FavoritNotificareService favoritNotificareService;
 
-    public AnimalController(AnimalService animalService, ShelterAnimalService shelterAnimals) {
+    public AnimalController(AnimalService animalService,
+                            ShelterAnimalService shelterAnimals,
+                            AnimalRepository animalRepository,
+                            FavoritNotificareService favoritNotificareService) {
         this.animalService = animalService;
         this.shelterAnimals = shelterAnimals;
+        this.animalRepository = animalRepository;
+        this.favoritNotificareService = favoritNotificareService;
     }
 
     @GetMapping("/count")
@@ -77,7 +87,16 @@ public class AnimalController {
             @PathVariable Long id,
             @RequestParam String status
     ) {
+        String oldStatus = animalRepository.findById(id)
+                .map(Animal::getStatus)
+                .orElse(null);
+
         shelterAnimals.updateStatus(session.account().id(), id, status);
+
+        animalRepository.findById(id).ifPresent(animal ->
+                favoritNotificareService.notifyOnStatusChange(animal, oldStatus, animal.getStatus())
+        );
+
         return ResponseEntity.ok(animalService.getAnimal(id));
     }
 }
