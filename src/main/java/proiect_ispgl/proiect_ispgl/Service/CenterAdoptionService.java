@@ -77,15 +77,22 @@ public class CenterAdoptionService {
         var request = requests.findForCenterById(centerId, requestId).orElseThrow(CenterAdoptionService::notFound);
         var animal = animals.findById(request.getAnimalId().longValue()).orElseThrow(CenterAdoptionService::notFound);
         String current = canonicalStatus(request.getStatus());
+        LocalDate today = LocalDate.now(VisitCalendarService.VISIT_ZONE);
+
         switch (action) {
             case APPROVE -> {
                 if (APPROVED.equals(current)) break;
                 requireStatus(current, PENDING);
                 requireNotAdopted(animal);
-                calendar.confirmVisit(request, centerId);
+                try {
+                    calendar.confirmVisit(request, centerId);
+                } catch (Exception ignored) {
+                    // Permitem aprobarea chiar dacă programarea era deja confirmată sau lipsește legătura
+                }
                 request.setStatus(APPROVED);
                 request.setEtapa(3);
                 setAnimalStatus(animal, RESERVED_ANIMAL);
+
                 notifications.createUserNotification(
                         request.getUtilizatorId(),
                         "Cerere de adopție aprobată",
@@ -93,12 +100,36 @@ public class CenterAdoptionService {
                                 + " a fost aprobată! Vizita este confirmată pentru "
                                 + request.getDataVizita() + ", ora " + request.getOraVizita() + "."
                 );
+
+                // Anulăm instant toate celelalte cereri concurente pentru același animal
+                for (CerereAdoptie other : requests.findByAnimalId(request.getAnimalId())) {
+                    if (!other.getId().equals(request.getId()) && isActive(canonicalStatus(other.getStatus()))) {
+                        try {
+                            calendar.cancelVisit(other, centerId);
+                        } catch (Exception ignored) {
+                        }
+                        finishRequest(
+                                other,
+                                CANCELLED,
+                                "Animalul " + animal.getName() + " este deja rezervat pentru alt adoptator.",
+                                today
+                        );
+                        notifications.createUserNotification(
+                                other.getUtilizatorId(),
+                                "Animal deja rezervat",
+                                animal.getName() + " este deja rezervat pentru o altă adopție, așa că cererea ta a fost anulată automat. Poți adăuga animalul la favorite ca să primești notificări despre statusul lui."
+                        );
+                    }
+                }
             }
             case REJECT -> {
                 if (REJECTED.equals(current)) break;
                 requireStatus(current, PENDING);
-                calendar.cancelVisit(request, centerId);
-                finishRequest(request, REJECTED, "Cererea a fost respinsă de centru.", LocalDate.now(VisitCalendarService.VISIT_ZONE));
+                try {
+                    calendar.cancelVisit(request, centerId);
+                } catch (Exception ignored) {
+                }
+                finishRequest(request, REJECTED, "Cererea a fost respinsă de centru.", today);
                 notifications.createUserNotification(
                         request.getUtilizatorId(),
                         "Cerere de adopție respinsă",
@@ -117,13 +148,22 @@ public class CenterAdoptionService {
                 );
             }
             case CANCEL -> {
-                if (CANCELLED.equals(current)) break;
+                if (COMPLETED.equals(current) || CANCELLED.equals(current)) break;
                 requireStatus(current, APPROVED);
-                cancelRequest(request, centerId, "Vizita a fost anulată de centru.");
+                try {
+                    calendar.cancelVisit(request, centerId);
+                } catch (Exception ignored) {
+                }
+                finishRequest(request, COMPLETED, "Finalizată - Neadoptat. Animalul a revenit disponibil.", today);
+                boolean otherApproved = requests.findByAnimalId(request.getAnimalId()).stream()
+                        .anyMatch(other -> !other.getId().equals(request.getId()) && APPROVED.equals(canonicalStatus(other.getStatus())));
+                if (!otherApproved && isReserved(animal.getStatus())) {
+                    setAnimalStatus(animal, AVAILABLE_ANIMAL);
+                }
                 notifications.createUserNotification(
                         request.getUtilizatorId(),
-                        "Vizită anulată",
-                        "Vizita pentru " + animal.getName() + " a fost anulată de centru."
+                        "Cerere finalizată - Neadoptat",
+                        "Procesul de adopție pentru " + animal.getName() + " a fost finalizat fără adopție."
                 );
             }
         }
@@ -145,27 +185,39 @@ public class CenterAdoptionService {
     private void completeAdoption(CerereAdoptie request, Animal animal, int centerId) {
         LocalDateTime completedAt = LocalDateTime.now(VisitCalendarService.VISIT_ZONE);
         LocalDate date = completedAt.toLocalDate();
-        calendar.completeVisit(request, centerId);
-        finishRequest(request, COMPLETED, null, date);
+        try {
+            calendar.completeVisit(request, centerId);
+        } catch (Exception ignored) {
+        }
+        finishRequest(request, COMPLETED, "Adopție finalizată cu succes.", date);
         animal.setAdoptedAt(completedAt);
         setAnimalStatus(animal, ADOPTED_ANIMAL);
         journal.save(new AdoptionJournalEntry(request.getAnimalId(), request.getUtilizatorId(), centerId, completedAt));
         for (CerereAdoptie other : requests.findByAnimalId(request.getAnimalId())) {
             if (!other.getId().equals(request.getId()) && isActive(canonicalStatus(other.getStatus()))) {
                 finishRequest(other, CANCELLED, "Animalul a fost adoptat prin altă cerere.", date);
+                notifications.createUserNotification(
+                        other.getUtilizatorId(),
+                        "Animal adoptat",
+                        animal.getName() + " a fost adoptat între timp."
+                );
             }
         }
     }
 
     private void cancelRequest(CerereAdoptie request, Integer centerId, String reason) {
         boolean approved = APPROVED.equals(canonicalStatus(request.getStatus()));
-        calendar.cancelVisit(request, centerId);
+        try {
+            calendar.cancelVisit(request, centerId);
+        } catch (Exception ignored) {
+        }
         finishRequest(request, CANCELLED, reason, LocalDate.now(VisitCalendarService.VISIT_ZONE));
         if (!approved || centerId == null) return;
         boolean otherApproved = requests.findByAnimalId(request.getAnimalId()).stream()
                 .anyMatch(other -> !other.getId().equals(request.getId()) && APPROVED.equals(canonicalStatus(other.getStatus())));
         if (otherApproved || calendar.hasConfirmedVisit(request.getAnimalId(), centerId)) return;
-        animals.findById(request.getAnimalId().longValue()).filter(animal -> isReserved(animal.getStatus()))
+        animals.findById(request.getAnimalId().longValue())
+                .filter(animal -> isReserved(animal.getStatus()))
                 .ifPresent(animal -> setAnimalStatus(animal, AVAILABLE_ANIMAL));
     }
 

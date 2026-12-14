@@ -66,6 +66,36 @@ public class CerereAdoptieService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ID animal invalid");
         }
 
+        List<CerereAdoptie> userRequests = cerereAdoptieRepository.findByUtilizatorIdOrderByCreatedAtDesc(userId);
+
+        boolean duplicateForSameAnimal = userRequests.stream().anyMatch(existing -> {
+            if (!parsedAnimalId.equals(existing.getAnimalId())) return false;
+            String st = CenterAdoptionService.canonicalStatus(existing.getStatus());
+            return "in_review".equals(st) || "approved".equals(st) || "completed".equals(st);
+        });
+        if (duplicateForSameAnimal) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Ai deja o cerere activă sau finalizată pentru acest animal."
+            );
+        }
+
+        int currentYear = LocalDate.now(VisitCalendarService.VISIT_ZONE).getYear();
+        long countThisYear = userRequests.stream().filter(existing -> {
+            String st = CenterAdoptionService.canonicalStatus(existing.getStatus());
+            boolean counts = "in_review".equals(st) || "approved".equals(st) || "completed".equals(st);
+            if (!counts) return false;
+            int yr = existing.getCreatedAt() != null ? existing.getCreatedAt().getYear() : currentYear;
+            return yr == currentYear;
+        }).count();
+
+        if (countThisYear >= 2) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Ai atins limita maximă de 2 cereri/adopții pe an pentru acest cont."
+            );
+        }
+
         CerereAdoptie entity = new CerereAdoptie();
         entity.setUtilizatorId(userId);
         entity.setAnimalId(parsedAnimalId);
@@ -142,7 +172,9 @@ public class CerereAdoptieService {
 
         String statusBadge = switch (status) {
             case "approved" -> "Aprobat";
-            case "completed" -> "Finalizată";
+            case "completed" -> (e.getObservatiiStatus() != null && e.getObservatiiStatus().toLowerCase().contains("neadoptat"))
+                    ? "Finalizată - Neadoptat"
+                    : "Finalizată - Adoptat";
             case "cancelled" -> "Anulată";
             case "rejected" -> "Respinsă";
             default -> "În analiză";
