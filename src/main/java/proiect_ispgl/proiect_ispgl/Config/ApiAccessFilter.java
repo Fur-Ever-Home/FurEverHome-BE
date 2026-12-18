@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 
 public class ApiAccessFilter extends OncePerRequestFilter {
     private static final Set<String> PUBLIC_GET = Set.of(
+            "/api/ping",
             "/api/animals",
             "/api/animals/count",
             "/api/shelters",
