@@ -33,7 +33,8 @@ public class ApiAccessFilter extends OncePerRequestFilter {
             ShelterApprovalService.PATH,
             "/api/contact",
             "/api/donatii",
-            "/api/voluntariat"
+            "/api/voluntariat",
+            "/api/chat"
     );
 
     private static final Pattern ANIMAL_DETAIL = Pattern.compile("/api/animals/[+-]?[0-9]+");
