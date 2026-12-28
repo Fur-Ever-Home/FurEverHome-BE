@@ -21,4 +21,6 @@ public interface AnimalRepository extends JpaRepository<Animal, Long> {
 
     @Query("select a.status from Animal a where a.id = :id")
     String findCurrentStatus(Long id);
+    @Query("SELECT COUNT(a) FROM Animal a WHERE a.status IS NULL OR LOWER(TRIM(a.status)) NOT LIKE '%adopt%'")
+    long countAvailableAnimals();
 }

@@ -106,7 +106,7 @@ public class AnimalService {
                 .collect(Collectors.groupingBy(AnimalPhotoLink::animalId));
         var centerIds = animals.stream().map(Animal::getCenterId).filter(Objects::nonNull).distinct().toList();
         var centers = centruAnimaleRepository.findAllById(centerIds).stream()
-                .collect(Collectors.toMap(CentruAnimale::getIdCentru, CentruAnimale::getNumeCentru));
+                .collect(Collectors.toMap(CentruAnimale::getIdCentru, c -> c));
         var treatments = medicalTreatmentRepository.findByAnimalIds(ids);
         var funding = fundingService.getFunding(animals.stream()
                 .filter(animal -> isDistanceAdoption(animal.getAdoptionType())).toList());
@@ -115,15 +115,18 @@ public class AnimalService {
             FisaMedicala file = medical.get(animal.getId());
             List<String> images = photos.getOrDefault(animal.getId(), List.of()).stream()
                     .map(AnimalPhotoLink::imageUrl).filter(Objects::nonNull).distinct().toList();
-            String shelterDisplay = animal.getCenterId() == null ? null : centers.get(animal.getCenterId());
+            CentruAnimale center = animal.getCenterId() == null ? null : centers.get(animal.getCenterId());
+            String shelterDisplay = center == null ? null : center.getNumeCentru();
             if (shelterDisplay == null || shelterDisplay.isBlank()) shelterDisplay = animal.getShelterName();
+            String countyDisplay = center == null ? null
+                    : (center.getJudet() != null && !center.getJudet().isBlank() ? center.getJudet() : center.getOras());
             AnimalFundingDto support = funding.get(animal.getId());
             var dto = AnimalResponseDto.builder()
                     .id(animal.getId()).name(animal.getName()).species(animal.getSpecies())
                     .breed(animal.getBreed()).status(animal.getStatus()).gender(animal.getGender())
                     .age(animal.getAge()).ageGroup(animal.getAgeGroup()).locationType(animal.getLocationType())
                     .temperament(animal.getTemperament()).color(animal.getColor()).size(animal.getSize())
-                    .shelter(shelterDisplay).shelterId(animal.getCenterId())
+                    .shelter(shelterDisplay).shelterId(animal.getCenterId()).county(countyDisplay)
                     .petFriendly(Boolean.TRUE.equals(animal.getPetFriendly()))
                     .childFriendly(Boolean.TRUE.equals(animal.getChildFriendly()))
                     .apartmentFriendly(Boolean.TRUE.equals(animal.getApartmentFriendly()))
