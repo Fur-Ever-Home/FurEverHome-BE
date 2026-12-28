@@ -20,7 +20,7 @@ public class ShelterRepository {
                 WITH available_animals AS (
                     SELECT id_centru, TRANSLATE(LOWER(TRIM(specie)), 'ăâțţ', 'aatt') AS species
                     FROM animale
-                    WHERE id_centru IS NOT NULL AND LOWER(TRIM(status)) IN ('disponibil', 'available')
+                    WHERE id_centru IS NOT NULL AND (status IS NULL OR LOWER(TRIM(status)) NOT LIKE '%adopt%')
                 ), totals AS (
                     SELECT id_centru, COUNT(*) AS animals_count,
                            COUNT(*) FILTER (WHERE species IN ('pisica', 'pisici', 'cat', 'cats')) AS cats_count,

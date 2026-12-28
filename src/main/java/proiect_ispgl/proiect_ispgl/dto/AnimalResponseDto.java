@@ -17,6 +17,7 @@ public class AnimalResponseDto {
     private Long id;
     private String name;
     private String species;
+    private String county;
     private String breed;
     private String status;
     private String gender;
