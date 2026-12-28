@@ -22,7 +22,9 @@ public class ApiAccessFilter extends OncePerRequestFilter {
             "/api/animals",
             "/api/animals/count",
             "/api/shelters",
+            "/api/colaborari",
             "/api/colaborari/stats",
+            "/api/ghid-adoptator/recomandari",
             ShelterApprovalService.PATH
     );
     private static final Set<String> PUBLIC_POST = Set.of(
